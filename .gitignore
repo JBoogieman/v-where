@@ -30,3 +30,6 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Local working notes: not for the public repo ---
+/VWHERE-FIXES.md
