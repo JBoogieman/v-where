@@ -4,7 +4,7 @@
 
 ## The problem
 
-Microsoft Configuration Manager (MECM/SCCM) stores everything it knows about devices in **841 SQL views and 22,457 columns**. The names don't say what they hold. Writing a report starts with hunting for which view has the data, how to join it, and whether it's even collected. Built-in reports answer narrow questions; custom reports need SQL most admins don't have time to learn.
+Microsoft Configuration Manager (MECM/SCCM) stores everything it knows about devices in **841 SQL views and 22,463 columns**. The names don't say what they hold. Writing a report starts with hunting for which view has the data, how to join it, and whether it's even collected. Built-in reports answer narrow questions; custom reports need SQL most admins don't have time to learn.
 
 ## What v_Where is
 
@@ -59,7 +59,7 @@ More detail: [How the connections work](how-connections-work.md) · [User guide]
 ## Known limits
 
 - **Hand-tuned search.** Synonyms and ranking rules are written by hand and tested against common searches; unusual wording can still miss.
-- **Column descriptions cover the common columns only:** about 160 of 22,457. The rest show name and type.
+- **Column descriptions cover the common columns only:** about 160 of 22,463. The rest show name and type.
 - **Join planner shape.** It joins everything around the device list and can't follow longer chains (deployment to assignment to collection). It infers keys from column names because ConfigMgr views declare no relationships.
 - **One schema.** The bundled data reflects one lab site and version. Custom inventory classes need your own export.
 

@@ -20,7 +20,7 @@ Hover over anything on the page for a short explanation, or open **How it works*
 
 ## What it knows
 
-- **841 views, 625 permission-filtered `fn_rbac_` functions and 22,457 columns** from a ConfigMgr current branch lab site.
+- **841 views, 625 permission-filtered `fn_rbac_` functions and 22,463 columns** from a ConfigMgr current branch lab site (5.00.9152.1000).
 - **Which hardware inventory classes and columns aren't collected by default:** the view exists but stays empty until someone turns them on in Client Settings.
 - **The Windows (WMI) class behind each inventory view,** and each view's `fn_rbac_` version for SSRS reports.
 - **Plain-English descriptions for about 170 of the most-used columns,** like "Installed memory, in KB" under `TotalPhysicalMemory0`.
