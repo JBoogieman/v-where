@@ -72,3 +72,26 @@ These cost real time. Writing them down so they don't again.
 - Grant `LAB\Domain Admins` the Full Administrator role in ConfigMgr.
 - Confirm the site database (`CM_LAB`) contains the `v_` views v_Where reads.
 - After a ConfigMgr upgrade, or a change to either exporter, run [`lab/cm01/check-sql-export.ps1`](../lab/cm01/check-sql-export.ps1) on CM01. It runs the T-SQL and PowerShell exports and should end with "Same schema."
+
+## Refreshing data/schema.json
+
+The published schema is a **stock** reference. Your lab has extras a stock site doesn't (custom inventory classes, your own collections, changed client settings), so a lab export goes through `tools/stock_schema.py` before it's published.
+
+1. **Export on CM01.** In PowerShell, in an empty folder such as `C:\vwhere`, download and run the check script (one line at a time if you're typing into the Proxmox console):
+   ```powershell
+   Invoke-WebRequest https://raw.githubusercontent.com/JBoogieman/v-where/main/lab/cm01/check-sql-export.ps1 -OutFile check-sql-export.ps1 -UseBasicParsing
+   powershell -ExecutionPolicy Bypass -File .\check-sql-export.ps1
+   ```
+   It should end with "Same schema." The export is `schema-ps.json` in that folder.
+2. **Get the file off CM01** without typing passwords into the VM: in the Proxmox web UI, open **pve01 → Shell** (copy and paste work there) and read it through the QEMU guest agent:
+   ```bash
+   pvesh get /nodes/pve01/qemu/101/agent/file-read --file 'C:\vwhere\schema-ps.json' --output-format json | perl -MJSON::PP -0777 -ne '$d=decode_json($_); print $d->{content}; warn "TRUNCATED\n" if $d->{truncated}' > /root/schema.json; ls -l /root/schema.json
+   ```
+   Then on your PC: `scp root@192.168.12.10:/root/schema.json .`
+3. **Make it stock** (from the repo root). Run it once to see the report, then again with `--drop` for anything of yours under "New, kept":
+   ```bash
+   python3 tools/stock_schema.py data/schema.json schema.json
+   python3 tools/stock_schema.py data/schema.json schema.json --drop LAYER8 --out data/schema.json
+   ```
+   Collections you created (`v_CM_RES_COLL_` not starting with SMS) and client-settings flags are handled for you.
+4. **Test and publish:** run the tests, update any view or column counts in the README and executive summary, and push to main.
