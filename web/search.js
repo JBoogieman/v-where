@@ -16,19 +16,23 @@
 
   // ---------- Categories: first matching rule wins ----------
   const CATEGORIES = [
-    ['Discovery',               /^v_(R|RA)_/i],
-    ['Hardware inventory',      /^v_GS_/i],
+    ['Discovery',               /^v_(R|RA)_|^v_(AgentDiscoveries|DiscItemAgents|ResourceMap|ResourceAttributeMap|GroupMap|GroupAttributeMap|UserAndGroupsDiscovered)$/i],
+    ['Hardware inventory',      /^v_GS_|^v_(InventoryClass|InventoryReport|CustomInventoryReport|SystemInventoryChanges|SMS_G_(System|User)_ExtensionData)/i],
     ['Inventory history',       /^v_HS_/i],
-    ['Software updates',        /update/i],
-    ['Collections',             /^v_(Collection|FullCollection|ClientCollection|CollectionRule)/i],
-    ['Apps & deployments',      /^v_(Advertisement|ClientAdvertisement|Package|Program|Deployment|Application|App|CIAssignment|Content|DeploymentType)/i],
-    ['OS deployment',           /^v_(TaskSequence|TaskExecution|BootImage|OSImage|ImagePackage|Driver|OSD|TS)/i],
-    ['Compliance settings',     /^v_(CI|ConfigurationItem|Baseline|LocalizedCI)/i],
-    ['Software inventory',      /^v_(Software|MeteredSoftware|MonthlyUsage|Add_Remove|SMS_Software|Product)/i],
-    ['Client health & status',  /^v_(CH_|ClientHealth|ClientOperation|StateMessage|StatusMessage|Status|ClientDeploymentState|Client)/i],
-    ['Site & infrastructure',   /^v_(Site|Boundary|DistributionPoint|SystemResourceList|SC_|Component|DP|Server)/i],
-    ['Security & RBAC',         /^v_(Secured|Admin|Role|Scope|Security|RBAC)/i],
-    ['Endpoint protection',     /^v_(EP|AM_|Malware|Threat|Defender)/i],
+    ['BitLocker',               /^v_(BLM_|RecoveryKey)/i],
+    ['Power & wake-up',         /^v_(WOL|WakeupProxy|PowerConfig|AMT)/i],
+    ['Software updates',        /update|^v_(AuthListInfo|WindowsServicing)/i],
+    ['Collections',             /^v_(Collection|FullCollection|ClientCollection|CollectionRule|CM_RES_COLL_|SMS_Collection|ServiceWindow)/i],
+    ['Apps & deployments',      /^v_(Advertisement|ClientAdvertisement|Package|Program|Deployment|Application|App|CIAssignment|Content|DeploymentType|Assignment|ClassicApp|ClassicDeployment|CatalogAppModel|CatalogClassicApp|CurrentAdvertisement|DeviceApplication|PhasedDeployment|SmsPackage|UserApp|UserTargeted|DeviceScript|ScriptInformation|DistributionStatus|ContDistStat)/i],
+    ['OS deployment',           /^v_(TaskSequence|TaskExecution|BootImage|OSImage|ImagePackage|Driver|OSD|TS|LastPXE|StateMigration|UserStateMigration)/i],
+    ['Compliance settings',     /^v_(CI|ConfigurationItem|Baseline|LocalizedCI|BundledConfigurationItems|SMSConfigurationItems|SMSCICurrent|SMS_CIRelation|DCM|SDM|DeviceSetting)/i],
+    ['Software inventory',      /^v_(Software|MeteredSoftware|MonthlyUsage|Add_Remove|SMS_Software|Product|AI_|CAL_|LU_|INSTALLED_SOFTWARE|Meter|FileUsage|LastUsage|Lifecycle|Office|Default_?Browser)/i],
+    ['Users & primary devices', /^v_User/i],
+    ['Client health & status',  /^v_(CombinedDeviceResources$|CH_|ClientHealth|ClientOperation|StateMessage|StatusMessage|Status|ClientDeploymentState|Client|DeviceClient|ActiveClients|CP_Machine|StatMsg|StateNames|Report_StatusMessage|SetupDiag|TargetedClientOperation)/i],
+    ['Mobile devices & MDM',    /^v_(MDM|DM_|EAS_|DeviceJailBroken|IntuneAccount|EN_)/i],
+    ['Site & infrastructure',   /^v_(Site|Boundary|DistributionPoint|SystemResourceList|SC_|Component|DP|Server|Alert|SMS_Alert|BGB_|Bgb|Summariz|SummaryTasks|SMS_DistributionPointGroup|PeerDP|PeerSource|SuperPeers|CloudManagementGateway|CloudCostEstimator|ReplicationData|DrsSendHistory|Average(Content|MP)Bytes|AIProxy|MIG_|Console|CMConsoleUsage)/i],
+    ['Security & RBAC',         /^v_(Secured|Admin|Role|Scope|Security|RBAC|Certificate)/i],
+    ['Endpoint protection',     /^v_(EP|AM_|Malware|Threat|Defender|EndpointProtection|CurrentThreat|OverallThreat|TopThreats|AllowOrDeny)/i],
   ];
   const OTHER = 'Other';
   function categoryOf(name) {
@@ -149,6 +153,10 @@
     'v_AppDeploymentSummary', 'v_TaskExecutionStatus', 'v_UsersPrimaryMachines', 'v_UserMachineRelationship',
     'v_CombinedDeviceResources']);
   const POPULAR_BOOST = 15;
+  // Hardware inventory classes Default Client Settings doesn't collect: the view exists but is usually
+  // empty, so the collected view with the same data wins ("last logon": v_R_System over Network Login Profile).
+  // Popular views are exempt: shops that report on Installed Software or BitLocker turn those classes on.
+  const OFF_PENALTY = 20;
   const MAX_VARIANTS = 16;
 
   // "Last_Logon_Timestamp0" -> " last logon timestamp0", "ADLastLogonTime" -> " ad last logon time"
@@ -290,6 +298,7 @@
     if (joined.length > 2 && (o.lname === joined || o.lname === 'v_' + joined || o.laliases.includes(joined))) score += 1000;
     score += CAT_WEIGHT[o.cat] || 0;
     if (POPULAR.has(o.kind === 'function' ? o.baseView : o.name)) score += POPULAR_BOOST;
+    else if (o.hinv && o.hinv.collected === false) score -= OFF_PENALTY;
     if (o.kind === 'function') score -= 5;
     score -= o.name.length * 0.05;                      // gentle preference for shorter names
     return { o, score, hitCols, hl: Q.hl, via: Q.via, nameMatch: nameTermsWS === terms.length, focused };

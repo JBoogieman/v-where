@@ -4,6 +4,7 @@
  * ConfigMgr's views carry no descriptions of their own, so these are written by hand and cover a small set.
  *
  *   describe(view, column)  -> description, or '' when there isn't one
+ *   aboutView(view)         -> what the whole view holds, or '' (most-used views only)
  *
  * Lookup order: "view.column" first, then the same column in the matching current view
  * (fn_rbac_GS_X and v_HS_X use v_GS_X's), then the column name on its own.
@@ -216,6 +217,57 @@
   };
 
   // fn_rbac_GS_X -> v_GS_X; v_HS_X -> v_GS_X
+  // What a whole view holds, for the views people report on most. Shown under the name in results and in the detail pane.
+  const VIEWS = {
+    v_R_System: "One row per device ConfigMgr knows about, from discovery and the client: name, domain, OS, client version.",
+    v_R_User: "One row per user found by Active Directory user discovery.",
+    v_RA_System_SystemOUName: "The AD organizational units each device is in. One row per OU level.",
+    v_RA_System_IPAddresses: "IP addresses each device reported. One row per address.",
+    v_RA_System_MACAddresses: "MAC addresses each device reported. One row per adapter.",
+    v_GS_COMPUTER_SYSTEM: "Make, model, domain and logged-on user, from hardware inventory. One row per device.",
+    v_GS_PC_BIOS: "BIOS version, release date and serial number.",
+    v_GS_SYSTEM_ENCLOSURE: "Chassis type (laptop, desktop...) and the enclosure serial number or asset tag.",
+    v_GS_OPERATING_SYSTEM: "Windows version, build, install date and last boot time. One row per device.",
+    v_GS_PROCESSOR: "CPU name, speed and core counts. One row per processor.",
+    v_GS_X86_PC_MEMORY: "Total physical memory (RAM), in KB.",
+    v_GS_LOGICAL_DISK: "Drive letters with size and free space. One row per drive.",
+    v_GS_DISK: "Physical disks: model, size and interface. One row per disk.",
+    v_GS_NETWORK_ADAPTER_CONFIGURATION: "IP settings for each network adapter: IP address, gateway, DNS, DHCP. One row per adapter.",
+    v_GS_NETWORK_ADAPTER: "Network adapters: name, MAC address and type. One row per adapter.",
+    v_GS_ADD_REMOVE_PROGRAMS: "32-bit programs from Programs and Features. One row per program.",
+    v_GS_ADD_REMOVE_PROGRAMS_64: "64-bit programs from Programs and Features. One row per program.",
+    v_Add_Remove_Programs: "Programs and Features, 32-bit and 64-bit together. One row per program.",
+    v_GS_INSTALLED_SOFTWARE: "Installed software from Asset Intelligence, with publisher and version. One row per product.",
+    v_GS_SYSTEM_CONSOLE_USAGE: "Who uses the device most (top console user) and when it was last used.",
+    v_GS_SYSTEM_CONSOLE_USER: "Each user who signed in at the console, with how often and when. One row per user.",
+    v_GS_WORKSTATION_STATUS: "When the device last sent hardware inventory.",
+    v_GS_ENCRYPTABLE_VOLUME: "BitLocker state of each drive, from Win32_EncryptableVolume. One row per volume.",
+    v_GS_BITLOCKER_DETAILS: "BitLocker protection and encryption status for each drive.",
+    v_GS_TPM: "The TPM chip: present, enabled, activated, version.",
+    v_GS_QUICK_FIX_ENGINEERING: "Installed Windows updates and hotfixes (KB numbers) as Windows reports them.",
+    v_GS_SERVICE: "Windows services: name, start mode and state. One row per service.",
+    v_GS_VIDEO_CONTROLLER: "Graphics cards: name, driver version and resolution.",
+    v_FullCollectionMembership: "Which devices and users are in which collections. One row per member per collection.",
+    v_Collection: "Collections: ID, name and member count.",
+    v_CH_ClientSummary: "Client health per device: active or inactive, last policy request, heartbeat and inventory.",
+    v_UpdateInfo: "Software updates: title, KB article, severity and release date. One row per update.",
+    v_UpdateComplianceStatus: "Update state per device: required, installed or not needed. One row per update per device.",
+    v_ClientAdvertisementStatus: "Package and task sequence deployment status per device.",
+    v_Advertisement: "Package and task sequence deployments (advertisements).",
+    v_DeploymentSummary: "Every deployment with its success, in-progress and error counts.",
+    v_AppDeploymentSummary: "Application deployments with success, in-progress and error counts.",
+    v_TaskExecutionStatus: "Each task sequence step run on each device, with its result and exit code.",
+    v_UsersPrimaryMachines: "Primary user to device links (user device affinity). One row per user per device.",
+    v_CombinedDeviceResources: "What the console's Devices node shows: devices with client status and activity in one view.",
+    v_StatusMessage: "Status messages from clients and site components.",
+    v_Package: "Packages: ID, name, version and source path.",
+  };
+  // fn_rbac_X uses v_X's description. History (v_HS_) views have their own note, so they get none.
+  function aboutView(name) {
+    const v = name.startsWith('fn_rbac_') ? 'v_' + name.slice(8) : name;
+    return VIEWS[v] || '';
+  }
+
   function currentViewOf(view) {
     let v = view.startsWith('fn_rbac_') ? 'v_' + view.slice(8) : view;
     if (v.startsWith('v_HS_')) v = 'v_GS_' + v.slice(5);
@@ -226,7 +278,7 @@
     return BY_VIEW[view + '.' + column] || BY_VIEW[currentViewOf(view) + '.' + column] || ANY[column] || '';
   }
 
-  const api = { describe, currentViewOf, count: () => Object.keys(BY_VIEW).length + Object.keys(ANY).length };
+  const api = { describe, currentViewOf, aboutView, count: () => Object.keys(BY_VIEW).length + Object.keys(ANY).length, viewCount: () => Object.keys(VIEWS).length };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VWhereColumns = api;
 })(this);

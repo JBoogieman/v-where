@@ -328,4 +328,38 @@ test('explain: a user-only report starts from users',
   [C('v_R_User', 'Unique_User_Name0'), C('v_R_User', 'Mail0')], {},
   (p) => assert.match(said(p)[0], /^Starts from Users \(v_R_User\): one row per user\./));
 
+// ---- Views with no device or user ID: listed on their own instead of an empty device report ----
+test('standalone: a lookup view on its own is listed by itself, not dropped',
+  [C('v_AdvertisementStatusInformation', 'MessageID'), C('v_AdvertisementStatusInformation', 'MessageName')],
+  { collection: true, skipUnknown: true, skipObsolete: true },
+  (p, sql) => {
+    assert.strictEqual(p.standalone, true);
+    assert.strictEqual(p.anchor, 'v_AdvertisementStatusInformation');
+    assert.strictEqual(p.unplaced.length, 0);
+    assert.strictEqual(p.joins.length, 0, 'no collection join: the view has no device ID');
+    assert.match(sql, /FROM v_AdvertisementStatusInformation \w+/);
+    assert.match(sql, /\.MessageID AS \[Message ID\]/);
+    assert.doesNotMatch(sql, /v_R_System|@CollectionID|Obsolete0|Unknown0/);
+  });
+
+test('standalone: explain says it is listed on its own',
+  [C('v_AdvertisementStatusInformation', 'MessageID')], {},
+  (p) => assert.match(said(p)[0], /on its own: it has no device or user ID/));
+
+test('standalone: a filter on another view says why it can\'t apply',
+  [C('v_AdvertisementStatusInformation', 'MessageID')], { filters: [{ view: 'v_R_System', column: 'Name0', op: 'contains', value: 'PC' }] },
+  (p, sql) => {
+    assert.match(p.filters[0].problem, /can't be lined up with v_AdvertisementStatusInformation/);
+    assert.doesNotMatch(sql, /v_R_System/);
+  });
+
+test('not standalone: a lookup view next to device columns is still left out, with how to report on it',
+  [C('v_R_System', 'Name0'), C('v_AdvertisementStatusInformation', 'MessageID')], {},
+  (p) => {
+    assert.strictEqual(p.standalone, false);
+    assert.strictEqual(p.anchor, 'v_R_System');
+    assert.deepStrictEqual(p.unplaced.map(u => u.view), ['v_AdvertisementStatusInformation']);
+    assert.match(p.unplaced[0].why, /make a separate report with only its columns/);
+  });
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

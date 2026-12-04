@@ -53,6 +53,9 @@
   .item[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
   .item .name { font-family: var(--mono); font-size: 13px; word-break: break-all; }
   .item .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .item .sub .ssrs { color: var(--badge-view-text); }
+  .item .vdesc { font-size: 12px; margin-top: 2px; }
+  #detail .vabout { margin: 2px 0 4px; }
   .item .cols { font-family: var(--mono); font-size: 12px; margin-top: 3px; color: var(--muted); word-break: break-all; }
   mark { background: var(--hit); color: var(--hit-text); border-radius: 2px; padding: 0 1px; }
   .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; font-family: var(--sans); }
@@ -151,6 +154,8 @@
   .note button { margin-left: 6px; padding: 1px 8px; font-size: 12px; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:disabled:hover { border-color: var(--line); filter: none; }
   .rdlrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   .rdlrow label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
   .rdlrow input { font: 13px var(--sans); padding: 5px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
@@ -158,6 +163,8 @@
   .rdlrow .site input { width: 70px; text-transform: uppercase; font-family: var(--mono); }
   .rdlrow input.need { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
   #basket .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  #basket .hint.bad { color: var(--bad-text); font-weight: 600; }
+  #basket .hint.warn { color: var(--warn-text); }
   /* "Lined up for you": the answer to "how does it know to join?", right under the columns */
   .joined { display: flex; gap: 8px; align-items: baseline; margin: 10px 0 4px; color: var(--muted); }
   .joined .ok { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--badge-view); color: var(--badge-view-text); font-size: 11px; font-weight: 700; }
@@ -352,6 +359,10 @@
     'Site & infrastructure': 'Site servers, boundaries and distribution points.',
     'Security & RBAC': 'Console administrators, roles and scopes.',
     'Endpoint protection': 'Antimalware status and threats found.',
+    'BitLocker': 'BitLocker Management compliance and recovery keys. BitLocker inventory (v_GS_BITLOCKER_DETAILS) is under Hardware inventory.',
+    'Power & wake-up': 'Wake-on-LAN, wake-up proxy and power plans.',
+    'Users & primary devices': 'Users, their primary devices (user device affinity), and user settings.',
+    'Mobile devices & MDM': 'Mobile device management, enrollment and Exchange ActiveSync devices.',
     [OTHER]: "Everything that doesn't fit the groups above.",
   };
   const TIP = {
@@ -359,7 +370,7 @@
     function: 'Function: a permission-filtered version of a view. SSRS reports use these so people only see what their console role allows.',
     off: "ConfigMgr doesn't collect this out of the box. The view exists but stays empty until the class is turned on in Client Settings (Hardware Inventory, Set Classes).",
     offCol: "Not collected by default: stays empty until this property is turned on in Client Settings (Hardware Inventory, Set Classes).",
-    rbac: 'Has a permission-filtered fn_rbac_ version for SSRS reports.',
+    rbac: 'Safe for SSRS reports: it has a permission-filtered fn_rbac_ version, so a report only shows what each person\'s console role allows.',
     wmi: 'The Windows (WMI) class each device reads this data from.',
     add: 'Add to your report. Columns from different views are lined up by device ID for you; no SQL needed.',
     remove: 'In your report. Click to remove it.',
@@ -468,8 +479,9 @@
       const more = r.hitCols.size - cols.length;
       const off = o.hinv && !o.hinv.collected;
       return `<div class="item" role="option" data-i="${i}" aria-selected="${o.name === state.obj}">
-        <div class="name">${highlight(o.name, r.hl)}<span class="badge ${o.kind}" data-tip="${esc(TIP[o.kind] || '')}">${o.kind === 'view' ? 'view' : 'fn'}</span>${o.cat === 'Inventory history' ? `<span class="tag hist" data-tip="${esc(TIP.hist)}">history</span>` : ''}${off ? `<span class="tag warn" data-tip="${esc(TIP.off)}">not collected by default</span>` : ''}</div>
-        <div class="sub">${esc(o.cat)} · ${o.columns.length} columns${o.rbacFn ? ` · <span data-tip="${esc(TIP.rbac)}">has fn_rbac_</span>` : ''}${o.hinv && o.hinv.class ? ` · <span data-tip="${esc(TIP.wmi)}">${esc(o.hinv.class)}</span>` : ''}</div>
+        <div class="name">${highlight(o.name, r.hl)}${o.kind === 'function' ? `<span class="badge function" data-tip="${esc(TIP.function)}">fn</span>` : ''}${o.cat === 'Inventory history' ? `<span class="tag hist" data-tip="${esc(TIP.hist)}">history</span>` : ''}${off ? `<span class="tag warn" data-tip="${esc(TIP.off)}">not collected by default</span>` : ''}</div>
+        <div class="sub">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${o.rbacFn ? ` · <span class="ssrs" data-tip="${esc(TIP.rbac)}">✓ SSRS-ready</span>` : ''}${o.hinv && o.hinv.class ? ` · <span data-tip="${esc(TIP.wmi)}">${esc(o.hinv.class)}</span>` : ''}</div>
+        ${VWhereColumns.aboutView(o.name) ? `<div class="vdesc">${esc(VWhereColumns.aboutView(o.name))}</div>` : ''}
         ${cols.length ? `<div class="cols">${cols.map(c => highlight(c, r.hl)).join(', ')}${more > 0 ? ` +${more}` : ''}</div>` : ''}
         ${r.via ? `<div class="via" data-tip="Your words were translated into ConfigMgr's name for the same thing.">matched as “${esc(r.via)}”</div>` : ''}
       </div>`;
@@ -605,7 +617,8 @@
     els.detail.innerHTML = `
       <button type="button" class="back" data-back>← Results</button>
       <h2>${esc(o.name)}<span class="badge ${o.kind}" data-tip="${esc(TIP[o.kind] || '')}">${o.kind}</span></h2>
-      <div class="desc">${esc(o.cat)} · ${o.columns.length} columns${paramSig ? ' · parameters ' + esc(paramSig) : ''}</div>
+      ${VWhereColumns.aboutView(o.name) ? `<p class="vabout">${esc(VWhereColumns.aboutView(o.name))}</p>` : ''}
+      <div class="desc">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${paramSig ? ' · parameters ' + esc(paramSig) : ''}</div>
       ${rel ? `<div>${rel}</div>` : ''}
       ${histNote}${hinvNote}${aliasNote}
       <div class="actions">
@@ -697,7 +710,9 @@
     const had = multiplies();
     if (i >= 0) report.cols.splice(i, 1); else report.cols.push({ view, column: col });
     reportChanged();
+    const left = i < 0 && report.cols.length > 1 && draft().p.unplaced.some(u => u.view === view);
     if (!had && multiplies()) toast(`Added ${col}. Heads up: devices will now repeat in this report. Open Report draft to fix it.`);
+    else if (left) toast(`Added ${col}, but it can't go in this report: ${VWhereJoin.friendly(view)} has no device ID to line it up with your other columns. Open Report draft for what to do.`);
     else if (i >= 0) toast(`Removed ${col}`);
     else if (newView) toast(`Added ${col} from ${VWhereJoin.friendly(view)}. It will be lined up with your other columns by device.`);
     else toast(`Added ${col} · ${report.cols.length} in report`);
@@ -774,7 +789,7 @@
     const picker = `<select class="fadd" data-fadd aria-label="Add a filter">
         <option value="">+ Add a filter on…</option>
         <optgroup label="Columns in this report">${mine.map(c => `<option value="${esc(c.view + '|' + c.column)}">${esc(c.column)} (${esc(VWhereJoin.friendly(c.view))})</option>`).join('')}</optgroup>
-        ${hub ? `<optgroup label="Devices (v_R_System)">${hub.columns.map(c => `<option value="${esc(hub.name + '|' + c.name)}">${esc(c.name)}</option>`).join('')}</optgroup>` : ''}
+        ${hub && !p.standalone ? `<optgroup label="Devices (v_R_System)">${hub.columns.map(c => `<option value="${esc(hub.name + '|' + c.name)}">${esc(c.name)}</option>`).join('')}</optgroup>` : ''}
       </select>`;
     return `<section class="filters"><h3>Filters</h3>
       <p class="legend">${rows ? 'Only rows that match are included. Tick <b>Ask</b> to have the report ask for the value when it runs.'
@@ -807,7 +822,13 @@
       const { p, sql } = draft();
       const views = new Set(cols.map(c => c.view)).size;
       const steps = VWhereJoin.explain(p);
-      const by = p.anchor === VWhereJoin.HUB ? 'device' : 'user';
+      const by = p.standalone ? 'row' : p.anchor === VWhereJoin.HUB ? 'device' : 'user';
+      // Columns that actually make it into the query; none means there's nothing worth downloading yet
+      const placed = cols.filter(c => p.alias[c.view]).length;
+      const unused = p.filters.filter(f => f.problem).length;
+      // Tables in the query that you didn't pick columns from (Devices, collection membership, link tables)
+      const picked = new Set(cols.map(c => c.view));
+      const added = [p.from, ...p.joins].filter(j => !picked.has(j.view)).length;
       // A view in the red "devices will repeat" note isn't warned about again below it; its fix is in the note
       const m = p.warnings.find(w => w.multiply);
       const notes = p.warnings.filter(w => !w.multiply && (w.kept || !(m && m.views.includes(w.view))));
@@ -823,8 +844,9 @@
           <td class="mv"><button type="button" data-up="${i}" data-tip="Move up: columns appear in this order in the report" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button> <button type="button" data-down="${i}" data-tip="Move down" aria-label="Move down" ${i < cols.length - 1 ? '' : 'disabled'}>↓</button> <button type="button" data-rm="${i}" data-tip="Remove from the report" aria-label="Remove">✕</button></td>
         </tr>`).join('')}
         </tbody></table>
-        ${views > 1 || p.joins.length ? `<p class="joined"><span class="ok" aria-hidden="true">✓</span><span>v_Where lines these up by ${by} for you${oneRow ? `, one row per ${by}` : ''}. No joins to write.
+        ${!p.standalone && (views > 1 || p.joins.length) ? `<p class="joined"><span class="ok" aria-hidden="true">✓</span><span>v_Where lines these up by ${by} for you${oneRow ? `, one row per ${by}` : ''}. No joins to write.
           <a class="link" data-showconn href="#" role="button">See how</a></span></p>` : ''}
+        ${p.standalone ? `<div class="note">Listed on its own: ${esc(VWhereJoin.friendly(p.anchor))} has no device ID, so this report has one row per row of <code>${esc(p.anchor)}</code>, not one per device.${report.collection || report.skipUnknown ? ' The collection picker and Skip stale records don\'t apply to it.' : ''}</div>` : ''}
         ${multNote(p)}
         ${notes.map(w => w.kept
           ? `<div class="note">${esc(w.text)}<button type="button" data-unkeep="${esc(w.view)}">Undo</button></div>`
@@ -836,14 +858,16 @@
           <div class="rdlrow">
             <label class="title">Report name<input type="text" data-meta="title" value="${esc(report.title)}" placeholder="Report draft"></label>
             <label class="site">Site code<input type="text" data-meta="site" value="${esc(report.site)}" maxlength="3" placeholder="PS1" spellcheck="false"></label>
-            <button type="button" class="primary" data-rdl data-tip="Download a report file. Upload it to the ConfigMgr reports folder in SSRS, or open it in Report Builder.">Download .rdl</button>
+            <button type="button" class="primary" data-rdl ${placed ? '' : 'disabled'} data-tip="Download a report file. Upload it to the ConfigMgr reports folder in SSRS, or open it in Report Builder.">Download .rdl</button>
           </div>
+          ${placed ? '' : '<p class="hint bad">Nothing to download yet: none of your columns can go in the report. See the notes above.</p>'}
+          ${placed && unused ? `<p class="hint warn">${unused} filter${unused === 1 ? ' isn\'t' : 's aren\'t'} used yet. ${unused === 1 ? 'It needs' : 'They need'} attention under Filters.</p>` : ''}
           <p class="hint">Upload it to your <code>ConfigMgr_&lt;site&gt;</code> folder in the SSRS web portal, or open it in Report Builder.
-            Like built-in reports, it ${report.collection ? 'asks for a collection and ' : ''}only shows what each person's console role allows.</p>
+            Like built-in reports, it ${report.collection && !p.standalone ? 'asks for a collection and ' : ''}only shows what each person's console role allows.</p>
         </section>
         <div class="more">
-        <details class="fold conn" data-fold="conn" ${open.conn ? 'open' : ''}><summary>How it's connected<span class="sum">${p.joins.length + 1} table${p.joins.length ? 's' : ''}, lined up by ${by} ID</span></summary>
-          <div class="fbody"><p class="lead">To show these columns side by side, v_Where matches each table to the ${by} list by ID.
+        <details class="fold conn" data-fold="conn" ${open.conn ? 'open' : ''}><summary>How it's connected<span class="sum">${p.joins.length + 1} table${p.joins.length ? 's' : ''}${p.standalone ? ', listed on its own' : `, lined up by ${by} ID`}${added ? ` · ${added} added for you` : ''}</span></summary>
+          <div class="fbody"><p class="lead">${added ? `${added === 1 ? 'One table was' : `${added} tables were`} added for you, so the report works like ConfigMgr's built-in ones. ` : ''}To show these columns side by side, v_Where matches each table to the ${by} list by ID.
             In SQL that's called a join; it's written for you in the query. ${by === 'device' ? 'Devices' : 'Users'} with no data in a table still show, with blanks.
             <a class="link" data-help href="#" role="button">More in How it works</a></p>
           <ol>${steps.map(s => `<li class="${s.role === 'where' ? 'where' : s.role === 'multiply' ? 'stopline' : s.role === 'filter-where' ? 'filterline' : ''}">${esc(s.text)}</li>`).join('')}</ol></div>
@@ -864,7 +888,7 @@
           <div class="fbody"><pre class="sql">${esc(sql)}</pre></div>
         </details>
         </div>
-        <div class="actions"><button type="button" data-copysql data-tip="Copy the SQL to run in SQL Server Management Studio or paste into Report Builder.">Copy query</button><button type="button" data-clear data-tip="Remove every column from the report (asks twice).">Clear report</button></div>`;
+        <div class="actions"><button type="button" data-copysql ${placed ? '' : 'disabled'} data-tip="Copy the SQL to run in SQL Server Management Studio or paste into Report Builder.">Copy query</button><button type="button" data-clear data-tip="Remove every column from the report (asks twice).">Clear report</button></div>`;
     }
     // Re-rendering replaces the panel body; keep the reader where they were
     const prev = els.basket.querySelector('.bbody');
@@ -1009,7 +1033,11 @@
   let debounce;
   els.q.addEventListener('input', () => {
     clearTimeout(debounce);
-    debounce = setTimeout(() => { state.q = els.q.value; writeHash(); search(); }, 120);
+    debounce = setTimeout(() => {
+      state.q = els.q.value; writeHash(); search();
+      // Show the best match right away, unless what's open still matches
+      if (state.q.trim() && current.length && sel < 0) { sel = 0; showDetail(current[0].o.name); }
+    }, 120);
   });
   els.showFn.addEventListener('change', () => { state.fn = els.showFn.checked; writeHash(); search(); });
   els.chips.addEventListener('click', e => {

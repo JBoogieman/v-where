@@ -148,4 +148,4 @@ Your export can include custom class names specific to your organization. Keep i
 | The page asks you to pick a `schema.json` | You opened `web/index.html` straight from disk; browsers block it from loading the JSON | Use the offline build (`tools/build_offline.py`), or pick the file when asked |
 | A column is always empty | Its inventory class or property isn't collected by default | Turn it on in Client Settings > Hardware Inventory > Set Classes, then wait for inventory |
 | Devices repeat in the report | A view has more than one row per device | Use **Keep one row** in Report draft, or check the link table notes |
-| A view was "left out" | It has no ID that links it to devices | Query it on its own (Copy SELECT) |
+| A view was "left out" | It has no ID that links it to devices | Make a separate report with only its columns: v_Where lists a view like that on its own |

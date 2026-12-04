@@ -205,4 +205,32 @@ test('columns: every described column exists in the schema', () => {
   assert.deepStrictEqual(missing, []);
 });
 
+// ---- Not collected by default: the collected view with the same data comes first ----
+test('last logon: v_R_System beats Network Login Profile, which is not collected by default', () => {
+  const res = find('last logon');
+  assert.strictEqual(names(res)[0], 'v_R_System');
+  assert(rankOf(res, 'v_R_System') < rankOf(res, 'v_GS_NETWORK_LOGIN_PROFILE'));
+});
+test('popular views are exempt: Installed Software still tops install date', () => {
+  inTop(find('install date'), 'v_GS_INSTALLED_SOFTWARE', 3);
+});
+
+// ---- Categories: the Other group stays small ----
+test('categories: BitLocker, collections, users, client health, power', () => {
+  const cat = (n) => db.byName[n].cat;
+  assert.strictEqual(cat('v_BLM_ComplianceStatus'), 'BitLocker');
+  assert.strictEqual(cat('v_RecoveryKeyIdsForMachine'), 'BitLocker');
+  assert.strictEqual(cat('v_GS_ENCRYPTABLE_VOLUME'), 'Hardware inventory');
+  assert.strictEqual(cat('v_CM_RES_COLL_SMS00001'), 'Collections');
+  assert.strictEqual(cat('v_UsersPrimaryMachines'), 'Users & primary devices');
+  assert.strictEqual(cat('v_UserTargetedApps'), 'Apps & deployments');
+  assert.strictEqual(cat('v_DeviceClientHealthState'), 'Client health & status');
+  assert.strictEqual(cat('v_WOLTargetedClients'), 'Power & wake-up');
+  assert.strictEqual(cat('v_R_System'), 'Discovery');
+});
+test('categories: fewer than 40 views left in Other', () => {
+  const other = db.objects.filter(o => o.kind === 'view' && o.cat === S.OTHER).map(o => o.name);
+  assert(other.length < 40, `${other.length} in Other: ${other.join(', ')}`);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

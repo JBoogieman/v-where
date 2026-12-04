@@ -264,7 +264,9 @@
    *   opts.filters     [{ view, column, op, value, ask }] WHERE conditions. A view already in the report is filtered in
    *                    place; any other view linked to devices is checked with EXISTS, so it can't repeat a device.
    * lookup may also return types: { column: sqlType }, used for readable values (opts.readable in toSQL)
-   * Returns { anchor, from, joins[], alias{}, warnings[], unplaced[], where[], whereWhy[], filters[], params[] }
+   * Returns { anchor, standalone, from, joins[], alias{}, warnings[], unplaced[], where[], whereWhy[], filters[], params[] }
+   *   standalone: no picked view links to devices or users (a lookup table like v_AdvertisementStatusInformation),
+   *   so the report lists the first picked view on its own, one row per row of it.
    *   warnings[]: per view { view, text, fix?, kept? }, plus at most one { view: null, multiply: true, views[], text }
    *   when two or more tables can each repeat a device: their rows multiply.
    *   from / joins[i]: { view, alias, type: 'JOIN' | 'LEFT JOIN', on, role: 'hub'|'filter'|'bridge'|'data' }
@@ -283,7 +285,10 @@
 
     // A user-only report (every view is user-keyed) is anchored on v_R_User instead of devices
     const userOnly = known.length && known.every(n => !info[n].keys.device && info[n].keys.user);
-    const anchor = userOnly ? (known.find(n => n === 'v_R_User') || known[0]) : HUB;
+    // Nothing links to devices or users: list the first view on its own instead of an empty device report
+    const linkable = (n) => { const k = info[n].keys; return n === HUB || !!(k.device || k.user || k.ci || k.coll); };
+    const standalone = known.length > 0 && !known.some(linkable);
+    const anchor = standalone ? known[0] : userOnly ? (known.find(n => n === 'v_R_User') || known[0]) : HUB;
     const anchorKey = 'ResourceID';
 
     const used = new Set();
@@ -304,7 +309,7 @@
     const A = alias[anchor];
 
     // 2) Collection filter (device reports only)
-    if (opts.collection && !userOnly) {
+    if (opts.collection && !userOnly && !standalone) {
       place('v_FullCollectionMembership', 'JOIN', `{v_FullCollectionMembership}.ResourceID = ${A}.ResourceID AND {v_FullCollectionMembership}.CollectionID = @CollectionID`, 'filter');
     }
 
@@ -344,8 +349,10 @@
       } else if (k.coll) {
         const viaView = has(BRIDGES.collection.view) ? BRIDGES.collection.view : bridge('collection').view;
         place(n, 'LEFT JOIN', `{${n}}.CollectionID = {${viaView}}.CollectionID`, 'data').viaBridge = viaView;
+      } else if (standalone) {
+        unplaced.push({ view: n, why: `Can't be lined up with ${anchor}: neither has a column that links them (ResourceID, MachineID, CI_ID, CollectionID). Make a separate report for it.` });
       } else {
-        unplaced.push({ view: n, why: 'No key column that links it to devices (ResourceID, MachineID, CI_ID, CollectionID). Query it on its own.' });
+        unplaced.push({ view: n, why: 'No key column that links it to devices (ResourceID, MachineID, CI_ID, CollectionID). To report on it, make a separate report with only its columns.' });
       }
     }
 
@@ -367,7 +374,7 @@
     // 6) Repeats multiply. One table with several rows per device repeats the device; two of them repeat it
     //    once per combination: 3 drives and 150 programs make 450 rows for one device. Every link table
     //    repeats too (one row per user, update, configuration item or collection).
-    const perWhat = anchor === HUB ? 'device' : 'user';
+    const perWhat = standalone ? 'row' : anchor === HUB ? 'device' : 'user';
     const repeaters = joins.filter(j => j.role === 'bridge' || (j.role === 'data' && warnings.some(w => w.view === j.view && !w.kept)))
       .map(j => j.view);
     if (repeaters.length >= 2) {
@@ -402,7 +409,10 @@
       let ref, exists = null;
       if (f.view === anchor) ref = `${A}.${f.column}`;
       else if (joins.some(j => j.view === f.view)) ref = `${alias[f.view]}.${f.column}`;
-      else {
+      else if (standalone) {
+        filters.push({ ...base, kind, op, problem: `${friendly(f.view)} (${f.view}) can't be lined up with ${anchor}. Filter on one of ${anchor}'s columns instead.` });
+        continue;
+      } else {
         const keys = classify(f.view, new Set(v.columns));
         const key = userOnly ? keys.user : keys.device;
         if (!key) {
@@ -424,7 +434,7 @@
       filters.push({ ...base, kind, op, type, cond, exists, param });
     }
 
-    return { anchor, from, joins, alias, warnings, unplaced, where, whereWhy, filters, params };
+    return { anchor, standalone, from, joins, alias, warnings, unplaced, where, whereWhy, filters, params };
   }
 
   // "LastBootUpTime0" -> "Last Boot Up Time", "Name0" on v_R_System -> "Name"
@@ -466,9 +476,11 @@
    */
   function explain(p) {
     const name = (v) => `${friendly(v)} (${v})`;
-    const perWhat = p.anchor === HUB ? 'device' : 'user';
+    const perWhat = p.standalone ? 'row' : p.anchor === HUB ? 'device' : 'user';
     const out = [{ view: p.anchor, role: 'hub',
-      text: `Starts from ${name(p.anchor)}: one row per ${perWhat}. Every other table is lined up against this list.` }];
+      text: p.standalone
+        ? `Lists ${name(p.anchor)} on its own: it has no device or user ID, so it isn't lined up with devices. One row per row in the view.`
+        : `Starts from ${name(p.anchor)}: one row per ${perWhat}. Every other table is lined up against this list.` }];
     for (const j of p.joins) {
       let text;
       if (j.role === 'filter') {
