@@ -8,13 +8,14 @@ New to ConfigMgr's tables? Click **How it works** at the top of the page for the
 
 ![Searching "last boot": results on the left, the view's columns on the right](screenshot-search.png)
 
-**Search in plain words.** Type what you'd call it: `last boot`, `ram`, `bitlocker`, `primary user`, `serial number`. Everyday words are translated into ConfigMgr's names (`ram` → physical memory, `uptime` → LastBootUpTime, `kb` → ArticleID). The line under the search box shows what else is being searched.
+**Search in plain words.** Type what you'd call it: `last boot`, `ram`, `bitlocker`, `primary user`, `serial number`. Everyday words are translated into ConfigMgr's names (`ram` → physical memory, `uptime` → LastBootUpTime, `kb` → ArticleID). The line under the search box shows what else is being searched. Search also reads the one-line descriptions of the most-used views, so `graphics card` finds `v_GS_VIDEO_CONTROLLER` and `who uses the device` finds `v_GS_SYSTEM_CONSOLE_USAGE`, even though no column has those words.
 
 **Read a result.** Each card on the left is one view (a read-only table):
 
 - **Line 1:** the view name. An orange **not collected by default** tag means the view exists but stays empty until someone turns that inventory class on in Client Settings. A **history** tag means it holds earlier values (see below).
 - **Line 2:** its area (Hardware inventory, Discovery...), how many columns it has, whether it has a permission-filtered `fn_rbac_` version, and the Windows (WMI) class the data comes from.
-- **Line 3:** the columns that matched your search, highlighted.
+- **Line 3:** for the most-used views, a plain-English description of what the view holds, with any words your search matched highlighted.
+- **Line 4:** the columns that matched your search, highlighted.
 
 The view name tells you where the data comes from: `v_GS_` is the latest hardware inventory (usually what you want), `v_HS_` is inventory history, `v_R_` is discovery, `v_CH_` is client health. The trailing `0` in names like `LastBootUpTime0` means nothing; ignore it.
 

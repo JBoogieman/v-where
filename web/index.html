@@ -420,7 +420,7 @@
   }
 
   function init(data) {
-    DB = S.prepare(data);
+    DB = S.prepare(data, { about: VWhereColumns.aboutView });   // view descriptions are searched too
     const c = data.counts || {};
     els.stats.textContent = `${(c.views ?? 0).toLocaleString()} views · ${(c.functions ?? 0).toLocaleString()} fn_rbac_ · ${(c.columns ?? 0).toLocaleString()} columns`;
     const from = data.cmVersion ? `ConfigMgr ${data.cmVersion} (SQL Server ${data.sqlVersion || '?'})` : `SQL Server ${data.sqlVersion || '?'}`;
@@ -482,7 +482,7 @@
       return `<div class="item" role="option" data-i="${i}" aria-selected="${o.name === state.obj}">
         <div class="name">${highlight(o.name, r.hl)}${o.kind === 'function' ? `<span class="badge function" data-tip="${esc(TIP.function)}">fn</span>` : ''}${o.cat === 'Inventory history' ? `<span class="tag hist" data-tip="${esc(TIP.hist)}">history</span>` : ''}${off ? `<span class="tag warn" data-tip="${esc(TIP.off)}">not collected by default</span>` : ''}</div>
         <div class="sub">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${o.rbacFn ? ` · <span class="ssrs" data-tip="${esc(TIP.rbac)}">✓ SSRS-ready</span>` : ''}${o.hinv && o.hinv.class ? ` · <span data-tip="${esc(TIP.wmi)}">${esc(o.hinv.class)}</span>` : ''}</div>
-        ${VWhereColumns.aboutView(o.name) ? `<div class="vdesc">${esc(VWhereColumns.aboutView(o.name))}</div>` : ''}
+        ${VWhereColumns.aboutView(o.name) ? `<div class="vdesc">${highlight(VWhereColumns.aboutView(o.name), r.dhl)}</div>` : ''}
         ${cols.length ? `<div class="cols">${cols.map(c => highlight(c, r.hl)).join(', ')}${more > 0 ? ` +${more}` : ''}</div>` : ''}
         ${r.via ? `<div class="via" data-tip="Your words were translated into ConfigMgr's name for the same thing.">matched as “${esc(r.via)}”</div>` : ''}
       </div>`;
@@ -618,7 +618,7 @@
     els.detail.innerHTML = `
       <button type="button" class="back" data-back>← Results</button>
       <h2>${esc(o.name)}<span class="badge ${o.kind}" data-tip="${esc(TIP[o.kind] || '')}">${o.kind}</span></h2>
-      ${VWhereColumns.aboutView(o.name) ? `<p class="vabout">${esc(VWhereColumns.aboutView(o.name))}</p>` : ''}
+      ${VWhereColumns.aboutView(o.name) ? `<p class="vabout">${highlight(VWhereColumns.aboutView(o.name), r ? r.dhl : [])}</p>` : ''}
       <div class="desc">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${paramSig ? ' · parameters ' + esc(paramSig) : ''}</div>
       ${rel ? `<div>${rel}</div>` : ''}
       ${histNote}${hinvNote}${aliasNote}

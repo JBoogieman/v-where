@@ -4,6 +4,7 @@ What changed in each version of v_Where. Newest first. Version numbers follow [s
 
 ## Unreleased
 
+- **Search reads the view descriptions.** A word no view name or column has can now match a view's description: `graphics card` finds `v_GS_VIDEO_CONTROLLER`, `hotfixes` finds `v_GS_QUICK_FIX_ENGINEERING`, `who uses the device` finds `v_GS_SYSTEM_CONSOLE_USAGE`. A description match ranks below a name match, columns still win when they hold the words, and the matched words are highlighted in the description. Words nearly every description uses ("device", "row", "per") only count alongside a real one, so `device` doesn't list every described view.
 - **`tools/stock_schema.py`:** turn a lab export into a stock reference. It keeps ConfigMgr's own changes and the new version, leaves out collections your site created and anything you `--drop` (custom inventory classes), and keeps the reference's client-settings flags. The steps for a refresh are in the lab build guide.
 - **Search: "model" and "manufacturer"** now go straight to `v_GS_COMPUTER_SYSTEM` instead of views with "Model" in their name, through a short best-bets list that a search-miss report can add to.
 - **Schema refreshed** from the lab site, now on ConfigMgr 5.00.9152.1000: a new `rowversion` column on `v_CICurrentRuleDetail`, `v_CI_CurrentErrorDetails` and `v_UserMachineRelation` (and their `fn_rbac_` versions). Lab-only additions (custom inventory classes, a lab collection) and lab client settings are left out, so the reference stays stock.

@@ -9,7 +9,7 @@ const S = require('../web/search.js');
 const C = require('../web/columns.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const db = S.prepare(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'schema.json'), 'utf8')));
+const db = S.prepare(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "schema.json"), "utf8")), { about: C.aboutView });
 const SHOW = process.argv.includes('--show');
 
 let passed = 0;
@@ -245,6 +245,42 @@ test('manufacturer: Computer System first; "sccm model" still counts as model', 
 });
 test('best bets only apply to the exact search: "app model" still finds app model views', () => {
   assert.notStrictEqual(names(find('app model'))[0], 'v_GS_COMPUTER_SYSTEM');
+});
+
+// ---- View descriptions: words only a description has still find the view ----
+test('descriptions: "graphics card" finds Video Controller through its description', () => {
+  const res = find('graphics card');
+  assert.strictEqual(names(res)[0], 'v_GS_VIDEO_CONTROLLER');
+  assert(res.all[0].descMatch);
+  assert(res.all[0].dhl.includes('graphics'));
+});
+
+test('descriptions: "hotfixes" and "who uses the device" find their views', () => {
+  assert.strictEqual(names(find('hotfixes'))[0], 'v_GS_QUICK_FIX_ENGINEERING');
+  assert.strictEqual(names(find('who uses the device'))[0], 'v_GS_SYSTEM_CONSOLE_USAGE');
+});
+
+test('descriptions: fn_rbac_ versions match through the view\'s description', () => {
+  assert(names(find('graphics card', { fn: true })).includes('fn_rbac_GS_VIDEO_CONTROLLER'));
+});
+
+test('descriptions: filler words alone match nothing new', () => {
+  // Every description says "one row per device"; that mustn't pull in all of them
+  assert.strictEqual(find('one row per device').all.length, 0);
+  assert(!find('device').all.some(r => r.descMatch));
+});
+
+test('descriptions: columns still win when they hold the words', () => {
+  const res = find('serial number');
+  assert.strictEqual(names(res)[0], 'v_GS_PC_BIOS');
+  assert(hitsOf(res, 'v_GS_PC_BIOS').includes('SerialNumber0'));
+  assert(!res.all[0].descMatch);
+});
+
+test('descriptions: without about(), search works as before', () => {
+  const plain = S.prepare(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'schema.json'), 'utf8')));
+  assert.strictEqual(S.run(plain, { q: 'graphics card' }).all.length, 0);
+  assert.strictEqual(S.run(plain, { q: 'last boot' }).all[0].o.name, 'v_GS_OPERATING_SYSTEM');
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

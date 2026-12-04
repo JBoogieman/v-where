@@ -2,7 +2,8 @@
  *
  * Plain-word search over the schema export: which views and columns hold "last boot", "ram", "bitlocker".
  *
- *   prepare(data)          schema.json -> { header, objects, byName, colIndex } with search fields precomputed
+ *   prepare(data, opts)    schema.json -> { header, objects, byName, colIndex } with search fields precomputed.
+ *                          opts.about(name) -> the view's one-line description (VWhereColumns.aboutView), searched too
  *   run(db, { q, fn })     -> { words, variants, all }: every matching view (and fn_rbac_ function when fn),
  *                            best first, each with the columns that matched
  *   alsoSearching(variants) the synonym searches added to what was typed, for the "Also searching" line
@@ -167,13 +168,22 @@
     'manufacturer': ['v_GS_COMPUTER_SYSTEM'],
   };
   const BEST_BOOST = 40;
+  // View descriptions ("Graphics cards: name, driver version and resolution.") are searched as words.
+  // A word the name and columns can't cover but the description can still lets the view in, ranked below a
+  // name match. Words nearly every description uses only count alongside a real word: "device" alone
+  // would list every described view, but "who uses the device" finds Console Usage.
+  const DESC_NOISE = new Set(['one', 'row', 'rows', 'per', 'each', 'device', 'devices', 'like', 'from', 'its', 'or', 'by', 'to', 'as', 'when', 'name', 'names', 'id', 'all']);
+  const DESC_COVER = 30, DESC_PHRASE = 20, DESC_NUDGE = 5;
+  // Prose -> " graphics cards name driver version and resolution ": words only, so "(RAM)" matches "ram"
+  const prose = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
 
   // "Last_Logon_Timestamp0" -> " last logon timestamp0", "ADLastLogonTime" -> " ad last logon time"
   // Lets search tell a word-start match ("date" in InstallDate0) from a mid-word one ("date" in Update).
   const spaced = (s) => ' ' + s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 
   // ---------- Prepare the schema export for searching ----------
-  function prepare(data) {
+  function prepare(data, opts = {}) {
+    const about = typeof opts.about === 'function' ? opts.about : () => '';
     const objects = data.objects.map(o => ({
       name: o.name,
       kind: o.kind,
@@ -188,6 +198,7 @@
       offColumns: new Set(o.offColumns || []),      // columns Default Client Settings doesn't collect
       rbacFn: null,
       cat: categoryOf(o.name),
+      sdesc: about(o.name) ? prose(about(o.name)) : '',   // fn_rbac_X gets v_X's description from about()
     }));
     const byName = {};
     objects.forEach(o => byName[o.name] = o);
@@ -261,31 +272,44 @@
     const anyCols = new Set();                          // columns matching at least one term (for scoring)
     const nameHas = new Set();                          // terms the view name already covers
     let nameTermsWS = 0;
+    // Terms the description holds as words (filler words only alongside a real one)
+    const inDesc = o.sdesc ? terms.filter(t => wordIn(o.sdesc, t)) : [];
+    const descHas = new Set(inDesc.some(t => !DESC_NOISE.has(t.t)) ? inDesc : []);
     // 1) Every term must appear somewhere: in the name (or aliases/inventory class) or in at least one column
     for (const term of terms) {
       const nameWS = wordIn(o.sname, term) || wordIn(o.saka, term);
       const nameSub = subIn(o.lname, term) || subIn(o.nname, term) || subIn(o.laka, term) || subIn(o.naka, term);
       let any = nameWS || nameSub;
       for (const c of o.columns) if (wordIn(c.s, term) || subIn(c.l, term) || subIn(c.n, term)) { anyCols.add(c.name); any = true; }
+      if (descHas.has(term)) any = true;
       if (!any) return null;
       if (nameWS) { nameTermsWS++; nameHas.add(term); }
       else if (nameSub) { score += 4; if (term.t.length >= LONG) nameHas.add(term); }   // mid-word name hit: weak
     }
     // Matched columns: the ones that cover every word the name doesn't. If none does, the words are
     // scattered across unrelated columns ("last" in one, "boot" in another): a weak, "unfocused" match.
-    const needed = terms.filter(t => !nameHas.has(t));
+    // The description only stands in for a column when no column covers the words: "serial number" still
+    // matches SerialNumber0, but "graphics card" is covered by the description of v_GS_VIDEO_CONTROLLER.
+    let needed = terms.filter(t => !nameHas.has(t));
     const hitCols = new Set();
-    if (needed.length) {
-      for (const c of o.columns) if (needed.every(t => coversIn(c, t))) hitCols.add(c.name);
-    } else {
-      for (const c of o.columns) if (terms.some(t => wordIn(c.s, t))) hitCols.add(c.name);   // name says it all: show related columns
+    for (const c of o.columns) if (needed.length && needed.every(t => coversIn(c, t))) hitCols.add(c.name);
+    let descUsed = false;
+    if (needed.length && !hitCols.size && needed.some(t => descHas.has(t))) {
+      needed = needed.filter(t => !descHas.has(t));
+      descUsed = true;
+      for (const c of o.columns) if (needed.length && needed.every(t => coversIn(c, t))) hitCols.add(c.name);
     }
+    if (!needed.length) for (const c of o.columns) if (terms.some(t => wordIn(c.s, t))) hitCols.add(c.name);   // name (or description) says it all: show related columns
     const focused = !needed.length || hitCols.size > 0;
     if (!focused) for (const c of anyCols) hitCols.add(c);
     // 2) Name quality: all terms as words in the name beats a partial hit
     const phrase = ' ' + terms.map(x => x.t).join(' ');
     if (nameTermsWS === terms.length) score += 80 + (terms.length > 1 && (o.sname.includes(phrase) || o.saka.includes(phrase)) ? 40 : 0);
     else score += nameTermsWS * 15;
+    // 2b) Description: covering what the name and columns can't is worth a good match; otherwise a nudge
+    const descPhrase = terms.length > 1 && o.sdesc.includes(phrase + ' ');
+    if (descUsed) score += DESC_COVER + (descPhrase ? DESC_PHRASE : 0);
+    else if (descHas.size && nameTermsWS < terms.length) score += DESC_NUDGE * descHas.size + (descPhrase ? DESC_NUDGE * 2 : 0);
     // 3) Best single column: does one column hold the whole idea (or what the name leaves out:
     //    "operating system version" -> Version0 in v_GS_OPERATING_SYSTEM)?
     const colTerms = needed.length ? needed : terms;
@@ -310,7 +334,8 @@
     else if (o.hinv && o.hinv.collected === false) score -= OFF_PENALTY;
     if (o.kind === 'function') score -= 5;
     score -= o.name.length * 0.05;                      // gentle preference for shorter names
-    return { o, score, hitCols, hl: Q.hl, via: Q.via, nameMatch: nameTermsWS === terms.length, focused };
+    const dhl = [...descHas].flatMap(t => t.forms);   // words to mark in the description
+    return { o, score, hitCols, hl: Q.hl, dhl, descMatch: descUsed, via: Q.via, nameMatch: nameTermsWS === terms.length, focused };
   }
 
   // Best score across the typed query and its synonym variants. A focused match beats an unfocused one.
@@ -332,7 +357,7 @@
     const pool = db.objects.filter(o => (opts.fn || o.kind === 'view'));
     let all;
     if (!words.length) {
-      all = pool.map(o => ({ o, score: 0, hitCols: new Set(), hl: [], via: null })).sort((a, b) => a.o.name.localeCompare(b.o.name));
+      all = pool.map(o => ({ o, score: 0, hitCols: new Set(), hl: [], dhl: [], via: null })).sort((a, b) => a.o.name.localeCompare(b.o.name));
     } else {
       all = [];
       const bets = new Set(BEST_BETS[words.filter(w => !STOP.has(w)).join(' ')] || []);
