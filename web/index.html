@@ -423,7 +423,8 @@
     DB = S.prepare(data);
     const c = data.counts || {};
     els.stats.textContent = `${(c.views ?? 0).toLocaleString()} views · ${(c.functions ?? 0).toLocaleString()} fn_rbac_ · ${(c.columns ?? 0).toLocaleString()} columns`;
-    els.footer.textContent = `Schema-only reference: names and types, no ConfigMgr data. Exported ${data.generatedUtc || '?'} from SQL Server ${data.sqlVersion || '?'}.`;
+    const from = data.cmVersion ? `ConfigMgr ${data.cmVersion} (SQL Server ${data.sqlVersion || '?'})` : `SQL Server ${data.sqlVersion || '?'}`;
+    els.footer.textContent = `Schema-only reference: names and types, no ConfigMgr data. Exported ${data.generatedUtc || '?'} from ${from}.`;
 
     updateBasketCount();
     readHash();

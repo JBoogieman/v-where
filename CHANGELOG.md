@@ -4,6 +4,7 @@ What changed in each version of v_Where. Newest first. Version numbers follow [s
 
 ## Unreleased
 
+- **ConfigMgr version in the footer.** Both exporters now record the site's ConfigMgr version (`Version` and `BuildNumber` from `v_Site`; skipped with `-SchemaOnly` / `@SchemaOnly = 1`), and the footer shows it. Older exports still load and show the SQL Server version as before.
 - **No more empty reports.** A report built only from a view with no device ID (a lookup view like `v_AdvertisementStatusInformation`) is now listed on its own, one row per row of that view, instead of becoming `SELECT Name0` with every column left out. Adding a column that can't go in your report says so right away. **Download .rdl** and **Copy query** are turned off when none of your columns can go in, and a line under Download says when a filter isn't used yet. **How it's connected** says how many tables were added for you.
 - **Fewer views in Other.** New groups: **BitLocker**, **Users & primary devices**, **Mobile devices & MDM** and **Power & wake-up**. Many more views find their group (collection views, client health, Asset Intelligence, status messages, site servers). Other went from 259 views to 30.
 - **Search: collected data first.** A view whose inventory class isn't collected by default ranks a little lower than one with the same data that is: `last logon` now shows `v_R_System` first. Popular views like Installed Software are exempt. Typing a search opens the best match right away.

@@ -41,8 +41,9 @@ def main():
     (ha, a), (hb, b) = load(sys.argv[1]), load(sys.argv[2])
     diffs = 0
 
-    print(f"A: {sys.argv[1]}  ({ha.get('generatedUtc')}, SQL {ha.get('sqlVersion')})")
-    print(f"B: {sys.argv[2]}  ({hb.get('generatedUtc')}, SQL {hb.get('sqlVersion')})\n")
+    cm = lambda h: f"ConfigMgr {h['cmVersion']}, " if h.get('cmVersion') else ''
+    print(f"A: {sys.argv[1]}  ({ha.get('generatedUtc')}, {cm(ha)}SQL {ha.get('sqlVersion')})")
+    print(f"B: {sys.argv[2]}  ({hb.get('generatedUtc')}, {cm(hb)}SQL {hb.get('sqlVersion')})\n")
     for k in sorted(set(ha.get('counts', {})) | set(hb.get('counts', {}))):
         va, vb = ha['counts'].get(k), hb['counts'].get(k)
         print(f"  {k:15} {va!s:>7} {vb!s:>7}{'' if va == vb else '   <- differs'}")

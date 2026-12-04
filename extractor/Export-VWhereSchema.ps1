@@ -13,6 +13,8 @@
        and v_InventoryReportClass. For each v_GS_/v_HS_ view it records the WMI
        class behind it and whether Default Client Settings collects that class.
        A class that isn't collected still has a view; it's just empty.
+    3. The site's ConfigMgr version (skip with -SchemaOnly): Version and
+       BuildNumber from v_Site, shown in the page footer.
 
     Uses Windows authentication: run it as an account that can already read
     the site database (the same access you'd use for SSRS work).
@@ -33,7 +35,7 @@
     Path for the JSON file. Default: .\schema.json
 
 .PARAMETER SchemaOnly
-    Skip step 2 and read nothing but the system catalog.
+    Skip steps 2 and 3 and read nothing but the system catalog.
 
 .EXAMPLE
     .\Export-VWhereSchema.ps1 -SqlServer CM01.lab.internal -Database CM_LAB -OutFile .\schema.json
@@ -209,6 +211,26 @@ if (-not $SchemaOnly) {
     }
 }
 
+# ConfigMgr version of this site, for the page footer. "This site" is the one whose
+# database this is (CM_<site code>); otherwise the newest build in v_Site.
+$cmVersion = $null; $cmBuild = $null
+if (-not $SchemaOnly) {
+    try {
+        $site = Invoke-Query @'
+SELECT TOP (1) Version, BuildNumber
+FROM dbo.v_Site
+ORDER BY CASE WHEN N'CM_' + SiteCode = DB_NAME() THEN 0 ELSE 1 END, BuildNumber DESC;
+'@
+        if ($site.Tables[0].Rows.Count) {
+            $row = $site.Tables[0].Rows[0]
+            if ($row.Version -isnot [DBNull]) { $cmVersion = [string]$row.Version }
+            if ($row.BuildNumber -isnot [DBNull]) { $cmBuild = [int]$row.BuildNumber }
+        }
+    } catch {
+        Write-Warning "Skipped the ConfigMgr version: $($_.Exception.Message)"
+    }
+}
+
 $views     = @($objects.Values | Where-Object { $_.kind -eq 'view' }).Count
 $functions = @($objects.Values | Where-Object { $_.kind -eq 'function' }).Count
 $columns   = $ds.Tables[0].Rows.Count
@@ -219,6 +241,10 @@ $header = [ordered]@{
     sqlVersion    = [string]$ds.Tables[3].Rows[0][0]
     counts        = [ordered]@{ views = $views; functions = $functions; columns = $columns; aliases = $aliasCount; inventoryViews = $hinvCount }
 }
+# Same order as the T-SQL export, and left out when unknown (it leaves out NULLs)
+$at = 3
+if ($cmVersion) { $header.Insert($at, 'cmVersion', $cmVersion); $at++ }
+if ($null -ne $cmBuild) { $header.Insert($at, 'cmBuild', $cmBuild) }
 
 # One object per line keeps diffs readable.
 $headerJson = ConvertTo-Json $header -Compress

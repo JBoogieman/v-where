@@ -7,7 +7,8 @@
 
   Read-only. Reads names and types from SQL Server's system catalog and, unless
   @SchemaOnly = 1, the hardware inventory class definitions (v_GroupMap,
-  v_InventoryClass, v_InventoryClassProperty, v_InventoryReportClass). Never
+  v_InventoryClass, v_InventoryClassProperty, v_InventoryReportClass) and the
+  site's ConfigMgr version (Version and BuildNumber from v_Site). Never
   reads device, user or inventory data. Writes only to its own #temp tables.
 
   Run it with sqlcmd, as an account that can already read the site database:
@@ -168,11 +169,20 @@ DECLARE @objects nvarchar(max) = (
   ORDER BY x.n
   FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)');
 
+-- ConfigMgr version of this site, for the page footer (site configuration; skipped with @SchemaOnly = 1).
+-- "This site" is the one whose database this is (CM_<site code>); otherwise the newest build in v_Site.
+DECLARE @cmVersion nvarchar(32) = NULL, @cmBuild int = NULL;
+IF @SchemaOnly = 0 AND OBJECT_ID('dbo.v_Site') IS NOT NULL
+  SELECT TOP (1) @cmVersion = Version, @cmBuild = BuildNumber
+  FROM dbo.v_Site
+  ORDER BY CASE WHEN N'CM_' + SiteCode = DB_NAME() THEN 0 ELSE 1 END, BuildNumber DESC;
+
 -- The file: header fields, counts, then the objects. JSON_QUERY passes the objects through as-is
 -- (and fails loudly if they aren't valid JSON).
 SELECT 2 AS schemaVersion,
        LEFT(CONVERT(varchar(30), SYSUTCDATETIME(), 126), 19) + 'Z' AS generatedUtc,
        CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64)) AS sqlVersion,
+       @cmVersion AS cmVersion, @cmBuild AS cmBuild,   -- left out of the file when NULL
        @views AS [counts.views], @functions AS [counts.functions], @columns AS [counts.columns],
        @aliases AS [counts.aliases], @inventoryViews AS [counts.inventoryViews],
        JSON_QUERY(N'[' + NCHAR(10) + @objects + NCHAR(10) + N']') AS objects
