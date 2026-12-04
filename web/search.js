@@ -158,6 +158,15 @@
   // Popular views are exempt: shops that report on Installed Software or BitLocker turn those classes on.
   const OFF_PENALTY = 20;
   const MAX_VARIANTS = 16;
+  // Best bets: a few everyday one-word searches whose answer is a column in one view, but where other
+  // views win on their name ("model" -> Model0 in v_GS_COMPUTER_SYSTEM, not v_AppModelTargetingInfo).
+  // Keyed by what was typed (filler words like "sccm" dropped); the views get a boost when they match.
+  // A "Search didn't find it" issue can become a line here and a test.
+  const BEST_BETS = {
+    'model': ['v_GS_COMPUTER_SYSTEM'],
+    'manufacturer': ['v_GS_COMPUTER_SYSTEM'],
+  };
+  const BEST_BOOST = 40;
 
   // "Last_Logon_Timestamp0" -> " last logon timestamp0", "ADLastLogonTime" -> " ad last logon time"
   // Lets search tell a word-start match ("date" in InstallDate0) from a mid-word one ("date" in Update).
@@ -326,7 +335,13 @@
       all = pool.map(o => ({ o, score: 0, hitCols: new Set(), hl: [], via: null })).sort((a, b) => a.o.name.localeCompare(b.o.name));
     } else {
       all = [];
-      for (const o of pool) { const r = bestMatch(o, variants); if (r) all.push(r); }
+      const bets = new Set(BEST_BETS[words.filter(w => !STOP.has(w)).join(' ')] || []);
+      for (const o of pool) {
+        const r = bestMatch(o, variants);
+        if (!r) continue;
+        if (bets.has(o.kind === 'function' ? o.baseView : o.name)) r.score += BEST_BOOST;
+        all.push(r);
+      }
       // Words scattered across unrelated columns only make the list when nothing better exists
       if (all.some(r => r.focused)) all = all.filter(r => r.focused);
       all.sort((a, b) => b.score - a.score || a.o.name.localeCompare(b.o.name));
@@ -371,7 +386,7 @@
     return out + (open ? '</mark>' : '');
   }
 
-  const api = { CATEGORIES, OTHER, SYNONYMS, categoryOf, spaced, prepare, run, alsoSearching, highlight, esc };
+  const api = { CATEGORIES, OTHER, SYNONYMS, BEST_BETS, categoryOf, spaced, prepare, run, alsoSearching, highlight, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VWhereSearch = api;
 })(this);

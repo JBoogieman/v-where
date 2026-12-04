@@ -233,4 +233,18 @@ test('categories: fewer than 40 views left in Other', () => {
   assert(other.length < 40, `${other.length} in Other: ${other.join(', ')}`);
 });
 
+// ---- Best bets: everyday one-word searches go to the view people want ----
+test('model: Computer System first, with Model0 matched', () => {
+  const res = find('model');
+  assert.strictEqual(names(res)[0], 'v_GS_COMPUTER_SYSTEM');
+  assert(hitsOf(res, 'v_GS_COMPUTER_SYSTEM').includes('Model0'));
+});
+test('manufacturer: Computer System first; "sccm model" still counts as model', () => {
+  assert.strictEqual(names(find('manufacturer'))[0], 'v_GS_COMPUTER_SYSTEM');
+  assert.strictEqual(names(find('sccm model'))[0], 'v_GS_COMPUTER_SYSTEM');
+});
+test('best bets only apply to the exact search: "app model" still finds app model views', () => {
+  assert.notStrictEqual(names(find('app model'))[0], 'v_GS_COMPUTER_SYSTEM');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
