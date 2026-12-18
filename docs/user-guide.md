@@ -2,7 +2,9 @@
 
 v_Where answers "which ConfigMgr view holds this?" and then builds the report for you. This guide covers what people do with it: find data, build and filter a report, put it in ConfigMgr, explain a query you already have, and use your own site's schema.
 
-New to ConfigMgr's tables? Click **How it works** at the top of the page for the three steps and a glossary, and hover over anything for a short explanation.
+New to ConfigMgr's tables? Click **?** (How it works) at the top of the page for the three steps and a glossary, and hover over anything for a short explanation.
+
+**Simple or Expert.** The switch at the top sets how much you see. **Simple**, the default, shows plain names (*Operating System*, *Last Boot Up Time*) and only what you need to build a report. **Expert** adds the raw view and column names, data types, `fn_rbac_` functions, Related views, **Explain SQL**, the Report draft's options and the SQL itself. Your report is the same in both. This guide describes Expert where they differ. The button next to it picks the theme: Auto (follows your system), Light or Dark. Both choices are remembered in this browser.
 
 ## 1. Find where the data lives
 
@@ -21,7 +23,7 @@ The view name tells you where the data comes from: `v_GS_` is the latest hardwar
 
 **History views** (`v_HS_`) keep a row each time inventory sees a change, so devices repeat. They're for "what changed and when". They rank below their current `v_GS_` view, and opening one links to it.
 
-**Narrow it down.** The category chips filter by area; the everyday ones come first, and **+N more** shows the rest. **Show fn_rbac_ functions** (at the end of the chips) adds the permission-filtered versions to the list; most searches don't need them.
+**Narrow it down.** The category chips filter by area; the everyday ones come first, and **+N more** shows the rest. **Show fn_rbac_ functions** (at the end of the chips, Expert only) adds the permission-filtered versions to the list; most searches don't need them.
 
 **Open a view.** Click a result to see:
 
@@ -150,3 +152,6 @@ Your export can include custom class names specific to your organization. Keep i
 | A column is always empty | Its inventory class or property isn't collected by default | Turn it on in Client Settings > Hardware Inventory > Set Classes, then wait for inventory |
 | Devices repeat in the report | A view has more than one row per device | Use **Keep one row** in Report draft, or check the link table notes |
 | A view was "left out" | It has no ID that links it to devices | Make a separate report with only its columns: v_Where lists a view like that on its own |
+| You removed or cleared something by mistake | | Click **Undo** in the message at the bottom of the page (it stays for about 7 seconds) |
+| Can't find Explain SQL, the query or fn_rbac_ functions | You're in Simple | Switch to **Expert** at the top |
+| The page looks wrong or a saved draft won't behave | Something saved in this browser is off | **?** (How it works) > **Start fresh** clears the draft and every saved choice. It can be undone |

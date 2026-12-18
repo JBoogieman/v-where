@@ -1,6 +1,6 @@
 # v_Where: Executive Summary
 
-*Version 0.1.0 · October 2026 · MIT license*
+*Version 1.0.0 · December 2026 · MIT license*
 
 ## The problem
 
@@ -51,6 +51,8 @@ More detail: [How the connections work](how-connections-work.md) · [User guide]
 | Join planner | Working; unit tested |
 | .rdl output | Working; checked against Microsoft's RDL schema |
 | In-page help | Hover explanations, How it works panel, plain-English connections in the Report draft, column descriptions |
+| Ease of use | Simple mode (plain names, report-building only) for managers and Expert mode (raw names, types, SQL) for ConfigMgr admins; light, dark or system theme |
+| Guardrails | Undo for removing columns, filters or the whole report; damaged saved drafts load what they can; input checks on the site code; Start fresh to reset |
 | Tests | 103 tests (search, join planner, .rdl, query explainer, schema file tools) run on every push and pull request; the site only deploys if they pass. The T-SQL exporter is checked against the PowerShell one on the lab site |
 | Hosting | Live on GitHub Pages; offline build available |
 
@@ -59,7 +61,7 @@ More detail: [How the connections work](how-connections-work.md) · [User guide]
 ## Known limits
 
 - **Hand-tuned search.** Synonyms and ranking rules are written by hand and tested against common searches; unusual wording can still miss.
-- **Column descriptions cover the common columns only:** about 160 of 22,463. The rest show name and type.
+- **Column descriptions cover the common columns only:** about 170 of 22,463. The rest show name and type.
 - **Join planner shape.** It joins everything around the device list and can't follow longer chains (deployment to assignment to collection). It infers keys from column names because ConfigMgr views declare no relationships.
 - **One schema.** The bundled data reflects one lab site and version. Custom inventory classes need your own export.
 
@@ -73,7 +75,9 @@ Work is tracked as [milestones](https://github.com/JBoogieman/v-where/milestones
 | 2. Docs and README | A README that leads with the tool, a user guide, how the connections work, this summary | Done |
 | 3. Search quality | Exact matches first, less synonym noise, history views labeled, column descriptions, phone layout | Done |
 | 4. Project hygiene | Tests on every push, tagged releases with a changelog, issue templates and contributing notes | Done (v0.1.0) |
-| 5. Reach | Export that works in locked-down PowerShell, longer join chains, feedback from other ConfigMgr admins | Next |
+| 5. Reach | Export that works in locked-down PowerShell (T-SQL with sqlcmd) | Done |
+| 6. 1.0 polish | Simpler look, Simple/Expert modes, theme switch, undo and other guardrails | Done (v1.0.0) |
+| v1.1 | Longer join chains (deployment to assignment to collection) | Next |
 
 ---
 

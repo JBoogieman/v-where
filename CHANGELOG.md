@@ -2,7 +2,16 @@
 
 What changed in each version of v_Where. Newest first. Version numbers follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.0.0 (2026-12-18)
+
+First stable version.
+
+- **Simple and Expert.** A switch at the top. Simple, the default, shows plain names (*Operating System*, *Last Boot Up Time*, *Operating System history* for a `v_HS_` view) and only what's needed to build a report. Expert shows everything as before: raw names, data types, `fn_rbac_` functions, Related views, Explain SQL, the Report draft's options and the query. The report is the same in both, and the choice is remembered.
+- **Light, Dark or Auto.** A theme button next to the switch. Auto follows your system, as before; Light and Dark are remembered. The page picks it before it draws, so it doesn't flash.
+- **A simpler look.** Search, the Report draft button, the switch, the theme and How it works sit on one row. Quieter chips, softer notes and panels, a visible focus ring for keyboard users, the schema size moved to the footer. On a phone the logo and buttons share one row.
+- **Undo.** Removing a column (in the Report draft or with its ✓), removing a filter and clearing the report each show a message with **Undo**. Clear report is now one click, since it can be undone.
+- **Guardrails.** A saved draft that's damaged or edited by hand loads what it can instead of breaking the page. The site code box only takes letters and digits (three at most), and the "enter your site code" message says where to find it. If something does go wrong on the page, a message says so and that the draft is saved.
+- **Start fresh** under How it works clears the draft and every saved choice. It can be undone too.
 
 - **Search reads the view descriptions.** A word no view name or column has can now match a view's description: `graphics card` finds `v_GS_VIDEO_CONTROLLER`, `hotfixes` finds `v_GS_QUICK_FIX_ENGINEERING`, `who uses the device` finds `v_GS_SYSTEM_CONSOLE_USAGE`. A description match ranks below a name match, columns still win when they hold the words, and the matched words are highlighted in the description. Words nearly every description uses ("device", "row", "per") only count alongside a real one, so `device` doesn't list every described view.
 - **`tools/stock_schema.py`:** turn a lab export into a stock reference. It keeps ConfigMgr's own changes and the new version, leaves out collections your site created and anything you `--drop` (custom inventory classes), and keeps the reference's client-settings flags. The steps for a refresh are in the lab build guide.

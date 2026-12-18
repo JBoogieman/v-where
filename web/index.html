@@ -4,52 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>v_Where</title>
+<script>
+  // Theme and detail level before the first paint, so the page doesn't flash. Simple is the default for new visitors.
+  (function (d) {
+    var t = null, m = null;
+    try { t = localStorage.getItem('vwhere.theme'); m = localStorage.getItem('vwhere.mode'); } catch (e) { /* storage blocked: defaults */ }
+    if (t === 'light' || t === 'dark') d.dataset.theme = t;
+    d.dataset.mode = m === 'expert' ? 'expert' : 'simple';
+  })(document.documentElement);
+</script>
 <style>
+  /* Theme: Auto follows the system; the theme button pins Light or Dark (data-theme on <html>) */
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #e3e6ec;
-    --accent: #285fc4; --accent-soft: #e6eefc; --on-accent: #ffffff; --hit: #fff1b8; --hit-text: #3d3200;
+    color-scheme: light;
+    --bg: #fafafa; --panel: #ffffff; --sunk: #f4f4f5; --text: #18181b; --muted: #63636e; --line: #e7e7ea; --line-strong: #d4d4d8;
+    --accent: #2457d6; --accent-soft: #eef3ff; --on-accent: #ffffff; --hit: #fff1b8; --hit-text: #3d3200;
     --badge-view: #e7f4ea; --badge-view-text: #1f6b35; --badge-fn: #f3e9fb; --badge-fn-text: #6b2a99;
-    --warn: #b7791f; --warn-soft: #fdf3e1; --warn-text: #6b4508;
-    --bad: #c53030; --bad-soft: #fdecec; --bad-text: #7a1c1c;
-    --mono:ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    --warn: #b7791f; --warn-soft: #fdf6e7; --warn-text: #6b4508;
+    --bad: #c53030; --bad-soft: #fdeeee; --bad-text: #7a1c1c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 12px 32px rgba(0, 0, 0, .10);
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12151b; --panel: #1a1e26; --text: #e4e7ee; --muted: #9aa3b5; --line: #2a303c;
-      --accent: #6b9cff; --accent-soft: #22304d; --on-accent: #0b1220; --hit: #5a4a10; --hit-text: #ffe9a3;
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+      --bg: #0e0f12; --panel: #15171b; --sunk: #1c1e23; --text: #e8e8ec; --muted: #9d9da8; --line: #262830; --line-strong: #363944;
+      --accent: #7ea6ff; --accent-soft: #1b2542; --on-accent: #0b1220; --hit: #5a4a10; --hit-text: #ffe9a3;
       --badge-view: #173323; --badge-view-text: #8fe0a8; --badge-fn: #2e1f3d; --badge-fn-text: #d6b3f5;
-      --warn: #d9a443; --warn-soft: #33280f; --warn-text: #f3d9a4;
-      --bad: #f07171; --bad-soft: #3a1717; --bad-text: #f6c4c4;
+      --warn: #d9a443; --warn-soft: #2a2210; --warn-text: #f3d9a4;
+      --bad: #f07171; --bad-soft: #341616; --bad-text: #f6c4c4;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0e0f12; --panel: #15171b; --sunk: #1c1e23; --text: #e8e8ec; --muted: #9d9da8; --line: #262830; --line-strong: #363944;
+      --accent: #7ea6ff; --accent-soft: #1b2542; --on-accent: #0b1220; --hit: #5a4a10; --hit-text: #ffe9a3;
+      --badge-view: #173323; --badge-view-text: #8fe0a8; --badge-fn: #2e1f3d; --badge-fn-text: #d6b3f5;
+      --warn: #d9a443; --warn-soft: #2a2210; --warn-text: #f3d9a4;
+      --bad: #f07171; --bad-soft: #341616; --bad-text: #f6c4c4;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .5);
     }
   }
+  /* Simple / Expert: Simple hides the SQL-level detail (raw names, types, fn_rbac_, query options). Set on <html> as data-mode. */
+  :root[data-mode="simple"] .x-only { display: none !important; }
+  :root:not([data-mode="simple"]) .s-only { display: none !important; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
-  header { padding: 14px 20px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-  .brand h1 { margin: 0; font: 700 22px/1 var(--mono); letter-spacing: -0.5px; }
-  .brand h1 span { color: var(--accent); }
-  .brand p { margin: 0; color: var(--muted); }
-  .stats { margin-left: auto; color: var(--muted); font-size: 12px; }
-  .searchrow { display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
-  #q { flex: 1 1 320px; font: 16px var(--sans); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); outline: none; }
-  #q:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  header { padding: 12px 20px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .bar { display: flex; align-items: center; gap: 12px; }
+  .brand { margin: 0; font: 700 20px/1 var(--mono); letter-spacing: -0.5px; white-space: nowrap; flex: none; }
+  .brand span { color: var(--accent); }
+  #q { flex: 1 1 auto; min-width: 0; font: 15px var(--sans); padding: 9px 12px 9px 36px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); outline: none;
+    background: var(--sunk) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;
+    transition: border-color .12s, box-shadow .12s, background-color .12s; }
+  #q:focus { border-color: var(--accent); background-color: var(--panel); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .tools { display: flex; gap: 6px; align-items: center; flex: none; }
+  .tools .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--sunk); }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 4px 10px; border-radius: 7px; }
+  .seg button:hover { background: none; color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  button.icon { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
+  button.icon:hover { color: var(--text); }
+  button.icon svg { width: 17px; height: 17px; }
   label.toggle { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
-  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .chip .n { opacity: 0.75; margin-left: 4px; }
-  .chip.more { border-style: dashed; }
+  .chip { border: 1px solid transparent; background: var(--sunk); color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: 12px; cursor: pointer; }
+  .chip:hover { background: var(--sunk); border-color: var(--line-strong); color: var(--text); }
+  .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: var(--text); border-color: var(--text); color: var(--panel); }
+  .chip .n { opacity: 0.7; margin-left: 4px; }
+  .chip.more { background: none; border: 1px dashed var(--line-strong); }
   /* fn_rbac_ toggle: a power-user switch, so it sits at the end of the group chips instead of next to search */
   .catrow { display: flex; gap: 10px; align-items: flex-start; }
   .catrow .chips { flex: 1; min-width: 0; }
   .catrow label.toggle { flex: none; margin-top: 12px; font-size: 12px; }
   main { flex: 1; display: grid; grid-template-columns: minmax(280px, 38%) 1fr; min-height: 0; }
   #results { overflow: auto; border-right: 1px solid var(--line); }
-  #results .meta { padding: 8px 16px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
-  .item { padding: 9px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .item:hover { background: var(--accent-soft); }
+  #results .meta { padding: 8px 18px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  .item { padding: 11px 18px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item .fname { font-weight: 600; }
+  .item:hover { background: var(--sunk); }
   .item[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
   .item .name { font-family: var(--mono); font-size: 13px; word-break: break-all; }
   .item .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
@@ -57,16 +93,23 @@
   .item .vdesc { font-size: 12px; margin-top: 2px; }
   #detail .vabout { margin: 2px 0 4px; }
   .item .cols { font-family: var(--mono); font-size: 12px; margin-top: 3px; color: var(--muted); word-break: break-all; }
+  .item .cols.s-only { font-family: var(--sans); word-break: normal; }
   mark { background: var(--hit); color: var(--hit-text); border-radius: 2px; padding: 0 1px; }
   .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; font-family: var(--sans); }
   .badge.view { background: var(--badge-view); color: var(--badge-view-text); }
   .badge.function { background: var(--badge-fn); color: var(--badge-fn-text); }
-  #detail { overflow: auto; padding: 18px 22px 40px; }
+  #detail { overflow: auto; padding: 22px 28px 48px; background: var(--panel); }
+  #detail h2.fname { font: 600 20px var(--sans); word-break: normal; }
+  #detail .rawname { font: 12px var(--mono); color: var(--muted); margin: 0 0 6px; word-break: break-all; }
+  .clabel { font-family: var(--sans); font-weight: 500; }
   #detail h2 { margin: 0 0 4px; font: 600 18px var(--mono); word-break: break-all; }
   #detail .desc { color: var(--muted); margin-bottom: 12px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 16px; }
-  button { font: 13px var(--sans); border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
-  button:hover { border-color: var(--accent); }
+  button { font: 13px var(--sans); border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 6px 11px; cursor: pointer;
+    transition: background-color .12s, border-color .12s, color .12s; }
+  button:hover { background: var(--sunk); border-color: var(--line-strong); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #q:focus-visible { outline: none; }
   a.link { color: var(--accent); text-decoration: none; font-family: var(--mono); cursor: pointer; }
   a.link:hover { text-decoration: underline; }
   section { margin-top: 18px; }
@@ -83,7 +126,7 @@
   .cdesc { font: 12px/1.4 var(--sans); color: var(--muted); margin-top: 2px; }
   tr.sep td { padding: 10px 8px 4px; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); background: none; }
   button.back { display: none; margin-bottom: 10px; }
-  .note { border-left: 3px solid var(--line); background: var(--panel); padding: 8px 12px; border-radius: 4px; margin: 10px 0; }
+  .note { border-left: 3px solid var(--line-strong); background: var(--sunk); padding: 9px 13px; border-radius: 8px; margin: 10px 0; }
   .note.warn { border-left-color: var(--warn); background: var(--warn-soft); color: var(--warn-text); }
   /* Rows multiply: the one warning that makes a report wrong, so it gets its own color and sits right under the columns */
   .note.stop { border-left: 4px solid var(--bad); background: var(--bad-soft); color: var(--bad-text); }
@@ -95,18 +138,23 @@
   .syn { margin-top: 8px; color: var(--muted); font-size: 12px; }
   .syn b { color: var(--text); font-weight: 600; }
   .item .via { color: var(--muted); font-size: 12px; font-style: italic; }
-  .joins details { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; background: var(--panel); }
+  .joins details { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--panel); }
   .joins summary { padding: 6px 10px; cursor: pointer; }
   .joins .list { padding: 4px 10px 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .empty { color: var(--muted); padding: 40px 22px; }
   .empty kbd, .hint kbd { font-family: var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
-  #drop { margin: 40px auto; max-width: 520px; border: 2px dashed var(--line); border-radius: 12px; padding: 30px; text-align: center; color: var(--muted); }
-  footer { padding: 6px 20px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
-  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  #drop { margin: 40px auto; max-width: 520px; border: 2px dashed var(--line-strong); border-radius: 14px; padding: 30px; text-align: center; color: var(--muted); }
+  footer { display: flex; gap: 6px 16px; flex-wrap: wrap; padding: 6px 20px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
+  footer #stats { margin-left: auto; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 6px); display: flex; gap: 12px; align-items: center; background: var(--text); color: var(--bg); padding: 8px 14px;
+    border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; box-shadow: var(--shadow);
     width: max-content; max-width: calc(100vw - 32px); text-align: center; z-index: 40; }
-  .toast.show { opacity: 1; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.show:has(.undo:not([hidden])) { pointer-events: auto; }
+  .toast .undo { flex: none; background: none; border: 0; padding: 0 2px; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .toast .undo:hover { background: none; opacity: .8; }
   /* Report draft */
-  #basketBtn { font-weight: 600; }
+  #basketBtn { font-weight: 600; white-space: nowrap; }
   #basketBtn .count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; text-align: center; }
   td.addcell { width: 62px; padding-right: 0; white-space: nowrap; }
   button.flt { width: 24px; height: 24px; padding: 0; margin-left: 4px; line-height: 22px; color: var(--muted); }
@@ -114,14 +162,15 @@
   /* Filters in the Report draft */
   .filters .frow { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(165px, 1.2fr) minmax(80px, 0.9fr) auto auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .filters .fcol { font: 12px var(--mono); overflow-wrap: anywhere; }
+  .filters .fcol .s-only, .bcols .src .s-only { font-family: var(--sans); }
   .filters .fcol small { display: block; font-size: 11px; color: var(--muted); }
-  .filters select, .filters input[type="text"], .filters input[type="number"], .filters input[type="date"] { font: 13px var(--sans); padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); min-width: 0; width: 100%; }
+  .filters select, .filters input[type="text"], .filters input[type="number"], .filters input[type="date"] { font: 13px var(--sans); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); color: var(--text); min-width: 0; width: 100%; }
   .filters .ask { font-size: 12px; color: var(--muted); display: flex; gap: 4px; align-items: center; white-space: nowrap; cursor: pointer; }
   .filters .fproblem { grid-column: 1 / -1; font-size: 12px; color: var(--warn-text); }
   .filters .fadd { margin-top: 8px; max-width: 320px; }
   .conn li.filterline { color: var(--text); }
   /* Explain a query */
-  #sqlIn { width: 100%; min-height: 160px; resize: vertical; font: 12px/1.5 var(--mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  #sqlIn { width: 100%; min-height: 160px; resize: vertical; font: 12px/1.5 var(--mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); color: var(--text); }
   #sqlIn:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   #sqlOut h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 18px 0 8px; }
   .xviews { list-style: none; margin: 0; padding: 0; }
@@ -132,15 +181,15 @@
   button.add { width: 24px; height: 24px; padding: 0; line-height: 22px; font-weight: 700; }
   button.add[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .sidepanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100vw); z-index: 10; display: flex; flex-direction: column;
-    background: var(--panel); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgba(0, 0, 0, .2); }
+    background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow); }
   .sidepanel[hidden] { display: none; }
-  .sidepanel .bhead { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .sidepanel .bhead { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
   .sidepanel .bhead h2 { margin: 0; font: 600 16px var(--sans); }
   .sidepanel .bhead .close { margin-left: auto; }
-  .sidepanel .bbody { flex: 1; overflow: auto; padding: 12px 18px 30px; }
+  .sidepanel .bbody { flex: 1; overflow: auto; padding: 14px 20px 32px; }
   .sidepanel .lead { color: var(--muted); margin: 0 0 10px; }
   .bcols td { vertical-align: middle; }
-  .bcols input[type="text"] { width: 100%; font: 13px var(--sans); padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
+  .bcols input[type="text"] { width: 100%; font: 13px var(--sans); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); color: var(--text); }
   .bcols .src { font: 11px var(--mono); color: var(--muted); word-break: break-word; overflow-wrap: anywhere; }
   .bcols .src .col { font-size: 12px; color: var(--text); }
   .tag.fmt { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-size: 10px; }
@@ -150,7 +199,7 @@
   .opts { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
   .opts label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
   .opts .hint { color: var(--muted); font-size: 12px; }
-  pre.sql { font: 12px/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow: auto; margin: 8px 0; }
+  pre.sql { font: 12px/1.5 var(--mono); background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow: auto; margin: 8px 0; }
   .note button { margin-left: 6px; padding: 1px 8px; font-size: 12px; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button.primary:hover { filter: brightness(1.08); }
@@ -158,7 +207,7 @@
   button:disabled:hover { border-color: var(--line); filter: none; }
   .rdlrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   .rdlrow label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
-  .rdlrow input { font: 13px var(--sans); padding: 5px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
+  .rdlrow input { font: 13px var(--sans); padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); color: var(--text); }
   .rdlrow .title input { width: 260px; max-width: 70vw; }
   .rdlrow .site input { width: 70px; text-transform: uppercase; font-family: var(--mono); }
   .rdlrow input.need { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
@@ -170,7 +219,7 @@
   .joined .ok { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--badge-view); color: var(--badge-view-text); font-size: 11px; font-weight: 700; }
   .joined a.link { font-family: var(--sans); white-space: nowrap; }
   /* The extras (connections, options, query) fold away; which ones are open is remembered */
-  details.fold { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; background: var(--panel); }
+  details.fold { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; background: var(--panel); }
   details.fold > summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
   details.fold > summary .sum { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
   details.fold > .fbody { padding: 0 12px 10px; }
@@ -178,12 +227,12 @@
   details.fold pre.sql { margin: 0; }
   #basket .more { margin-top: 18px; }
   /* Help: hover tips, first-visit strip, How it works panel, connection list */
-  #tip { position: fixed; top: 0; left: 0; z-index: 30; max-width: 320px; padding: 7px 10px; border-radius: 6px; background: var(--text); color: var(--bg);
+  #tip { position: fixed; top: 0; left: 0; z-index: 30; max-width: 320px; padding: 7px 10px; border-radius: 8px; background: var(--text); color: var(--bg);
     font: 12px/1.45 var(--sans); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; transition: opacity .12s; }
   #tip.show { opacity: 1; }
-  .badge[data-tip], .tag[data-tip], .sub [data-tip], th[data-tip], .via[data-tip], .stats[data-tip], summary[data-tip] { cursor: help; }
+  .badge[data-tip], .tag[data-tip], .sub [data-tip], th[data-tip], .via[data-tip], #stats[data-tip], summary[data-tip] { cursor: help; }
   #helpBtn .q { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; }
-  .intro { display: flex; gap: 8px 18px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); font-size: 13px; }
+  .intro { display: flex; gap: 8px 18px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; }
   .intro[hidden] { display: none; }
   .intro b { font-weight: 600; }
   .steps { display: flex; gap: 6px 18px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; counter-reset: step; }
@@ -194,6 +243,7 @@
   #help .steps li, .guide .steps li { display: grid; grid-template-columns: 24px 1fr; }
   #help .steps li::before, .guide .steps li::before { margin-top: 1px; }
   .guide { max-width: 560px; color: var(--text); }
+  .guide h2 { margin: 0 0 18px; font: 600 22px/1.25 var(--sans); letter-spacing: -0.3px; color: var(--text); }
   .guide .steps { gap: 14px; margin-bottom: 22px; }
   .guide a.link { font-size: 13px; }
   .guide .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
@@ -213,12 +263,17 @@
     html, body { height: auto; }
     body { display: block; }
     header { padding: 10px 14px 8px; }
-    .brand h1 { font-size: 19px; }
-    .brand p { font-size: 13px; }
-    .stats { margin-left: 0; width: 100%; }
-    .searchrow { gap: 8px; margin-top: 8px; }
-    #q { flex-basis: 100%; }
-    .searchrow button { padding: 5px 8px; }
+    .bar { flex-wrap: wrap; gap: 8px; }
+    .brand { font-size: 17px; }
+    .tools { margin-left: auto; gap: 4px; }
+    #basketBtn .long { display: none; }
+    #basketBtn .count { margin-left: 4px; }
+    .tools .sep { display: none; }
+    .tools button { padding: 5px 8px; }
+    .seg button { padding: 4px 8px; }
+    button.icon { width: 30px; height: 30px; }
+    #q { order: 3; flex-basis: 100%; }
+    footer #stats { margin-left: 0; }
     .intro { font-size: 12px; }
     .intro .btns { margin-left: 0; }
     .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
@@ -245,16 +300,22 @@
 </head>
 <body>
 <header>
-  <div class="brand">
-    <h1>v<span>_</span>Where</h1>
-    <p>Where is that data in ConfigMgr?</p>
-    <div class="stats" id="stats" data-tip="Size of the bundled schema: views, permission-filtered fn_rbac_ functions, and columns.">Loading schema…</div>
-  </div>
-  <div class="searchrow">
-    <input id="q" type="search" placeholder="Search views and columns: bitlocker, last logon, install date…" autocomplete="off" spellcheck="false" aria-label="Search">
-    <button type="button" id="helpBtn" aria-expanded="false" aria-controls="help" data-tip="What v_Where does, the three steps, and the words you'll see."><span class="q">?</span>How it works</button>
-    <button type="button" id="sqlBtn" aria-expanded="false" aria-controls="sqlx" data-tip="Paste any ConfigMgr query: see what each view and column is, what could go wrong, and get the SSRS (fn_rbac_) or plain version.">Explain SQL</button>
-    <button type="button" id="basketBtn" aria-expanded="false" aria-controls="basket" data-tip="Your report: the columns you've picked with +. Opens a panel that connects them into one query and can download a ConfigMgr report.">Report draft<span class="count" id="basketCount">0</span></button>
+  <div class="bar">
+    <h1 class="brand" title="Where is that data in ConfigMgr?">v<span>_</span>Where</h1>
+    <input id="q" type="search" placeholder="Search in plain words: bitlocker, last logon, install date…" autocomplete="off" spellcheck="false" aria-label="Search">
+    <div class="tools">
+      <button type="button" id="sqlBtn" class="x-only" aria-expanded="false" aria-controls="sqlx" data-tip="Paste any ConfigMgr query: see what each view and column is, what could go wrong, and get the SSRS (fn_rbac_) or plain version.">Explain SQL</button>
+      <button type="button" id="basketBtn" aria-expanded="false" aria-controls="basket" data-tip="Your report: the columns you've picked with +. Opens a panel that connects them into one query and can download a ConfigMgr report.">Report<span class="long"> draft</span><span class="count" id="basketCount">0</span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="seg" id="modeSeg" role="group" aria-label="Detail level">
+        <button type="button" data-mode="simple" aria-pressed="false" data-tip="Simple: plain names and only what you need to build a report. The SQL-level detail is hidden.">Simple</button>
+        <button type="button" data-mode="expert" aria-pressed="false" data-tip="Expert: everything. Raw view and column names, data types, fn_rbac_ functions, Explain SQL, query options and the SQL itself.">Expert</button>
+      </div>
+      <button type="button" id="themeBtn" class="icon" aria-label="Theme: Auto" data-tip="Theme: Auto (follows your system). Click for Light, then Dark."></button>
+      <button type="button" id="helpBtn" class="icon" aria-expanded="false" aria-controls="help" aria-label="How it works" data-tip="How it works: the three steps, a glossary, and a reset if something looks off.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4"/><path d="M12 17.6h.01"/></svg>
+      </button>
+    </div>
   </div>
   <div class="intro" id="intro" hidden>
     <b>New here?</b>
@@ -268,7 +329,7 @@
   <div class="syn" id="syn" hidden></div>
   <div class="catrow">
     <div class="chips" id="chips" role="toolbar" aria-label="Categories"></div>
-    <label class="toggle" data-tip="Also list the fn_rbac_ functions: permission-filtered versions of the views that SSRS reports use. Most searches don't need them; the downloaded report switches to them for you."><input type="checkbox" id="showFn"> <span class="long">Show </span><code>fn_rbac_</code><span class="long"> functions</span></label>
+    <label class="toggle x-only" data-tip="Also list the fn_rbac_ functions: permission-filtered versions of the views that SSRS reports use. Most searches don't need them; the downloaded report switches to them for you."><input type="checkbox" id="showFn"> <span class="long">Show </span><code>fn_rbac_</code><span class="long"> functions</span></label>
   </div>
 </header>
 <main>
@@ -319,13 +380,20 @@
       <tr><td>Readable values</td><td>Raw numbers and codes turned into words: memory in GB, 1/0 as Yes/No, status codes as names.</td></tr>
       <tr><td>.rdl</td><td>A report file for SQL Server Reporting Services, which the ConfigMgr console's Reporting node uses.</td></tr>
     </table>
+    <h3>Simple or Expert?</h3>
+    <p><b>Simple</b> shows plain names (Operating System, Last Boot Up Time) and only what you need to build a report. <b>Expert</b> adds the raw view and column names,
+      data types, <code>fn_rbac_</code> functions, Explain SQL, the query options and the SQL itself. Switch any time at the top; your report stays the same.</p>
     <h3>Is it safe to use?</h3>
     <p>v_Where never connects to a ConfigMgr database. It searches a file of view and column names, with no device or user data in it.
       The SQL and reports it writes only read data, and only when someone runs them.</p>
+    <h3>Something look off?</h3>
+    <p>Your report draft, theme and other choices are kept in this browser only. Removing a column, a filter or the whole report can be undone from the
+      message at the bottom of the page.</p>
+    <p><button type="button" data-reset>Start fresh</button> <span class="legend">Clears the draft and every saved choice. You can undo it.</span></p>
   </div>
 </aside>
-<footer id="footer">Schema-only reference: view and column names and types. No ConfigMgr data.</footer>
-<div class="toast" id="toast"></div>
+<footer><span id="footer">Schema-only reference: view and column names and types. No ConfigMgr data.</span><span id="stats" data-tip="Size of the bundled schema: views, permission-filtered fn_rbac_ functions, and columns.">Loading schema…</span></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="msg"></span><button type="button" class="undo" hidden>Undo</button></div>
 <div id="tip" role="tooltip"></div>
 
 <!-- Empty here. tools/build_offline.py fills it with schema.json to make a single offline file. -->
@@ -384,7 +452,10 @@
   const $ = (s) => document.querySelector(s);
   const esc = S.esc;
   const els = { q: $('#q'), showFn: $('#showFn'), syn: $('#syn'), chips: $('#chips'), results: $('#results'), detail: $('#detail'), stats: $('#stats'), footer: $('#footer'), toast: $('#toast'),
-    basket: $('#basket'), basketBtn: $('#basketBtn'), basketCount: $('#basketCount'), help: $('#help'), helpBtn: $('#helpBtn'), sqlx: $('#sqlx'), sqlBtn: $('#sqlBtn'), sqlIn: $('#sqlIn'), sqlOut: $('#sqlOut'), intro: $('#intro'), tip: $('#tip') };
+    basket: $('#basket'), basketBtn: $('#basketBtn'), basketCount: $('#basketCount'), help: $('#help'), helpBtn: $('#helpBtn'), sqlx: $('#sqlx'), sqlBtn: $('#sqlBtn'), sqlIn: $('#sqlIn'), sqlOut: $('#sqlOut'), intro: $('#intro'), tip: $('#tip'),
+    themeBtn: $('#themeBtn'), modeSeg: $('#modeSeg') };
+  const root = document.documentElement;
+  const simple = () => root.dataset.mode === 'simple';
 
   let DB = null;            // { header, objects[], byName{}, colIndex{} }
   let state = { q: '', cat: '', fn: false, obj: '' };
@@ -440,7 +511,7 @@
   // ---------- URL state (shareable links) ----------
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
-    state = { q: h.get('q') || '', cat: h.get('cat') || '', fn: h.get('fn') === '1', obj: h.get('obj') || '' };
+    state = { q: h.get('q') || '', cat: h.get('cat') || '', fn: h.get('fn') === '1' && !simple(), obj: h.get('obj') || '' };
   }
   function writeHash() {
     const h = new URLSearchParams();
@@ -468,6 +539,8 @@
     els.syn.innerHTML = alts.length ? `Also searching: ${alts.slice(0, 6).map(a => `<b>${esc(a)}</b>`).join(' · ')}${alts.length > 6 ? ` +${alts.length - 6}` : ''}` : '';
   }
   const highlight = S.highlight;
+  // Simple mode's name for a view: "Operating System", or "Operating System history" for its v_HS_ twin
+  const plainName = (o) => VWhereJoin.friendly(o.kind === 'function' && o.baseView ? o.baseView : o.name) + (o.cat === 'Inventory history' ? ' history' : '');
 
   function renderResults() {
     const LIMIT = 300;
@@ -480,14 +553,16 @@
       const more = r.hitCols.size - cols.length;
       const off = o.hinv && !o.hinv.collected;
       return `<div class="item" role="option" data-i="${i}" aria-selected="${o.name === state.obj}">
+        <div class="s-only fname">${esc(plainName(o))}</div>
         <div class="name">${highlight(o.name, r.hl)}${o.kind === 'function' ? `<span class="badge function" data-tip="${esc(TIP.function)}">fn</span>` : ''}${o.cat === 'Inventory history' ? `<span class="tag hist" data-tip="${esc(TIP.hist)}">history</span>` : ''}${off ? `<span class="tag warn" data-tip="${esc(TIP.off)}">not collected by default</span>` : ''}</div>
-        <div class="sub">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${o.rbacFn ? ` · <span class="ssrs" data-tip="${esc(TIP.rbac)}">✓ SSRS-ready</span>` : ''}${o.hinv && o.hinv.class ? ` · <span data-tip="${esc(TIP.wmi)}">${esc(o.hinv.class)}</span>` : ''}</div>
+        <div class="sub">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${o.rbacFn ? `<span class="x-only"> · <span class="ssrs" data-tip="${esc(TIP.rbac)}">✓ SSRS-ready</span></span>` : ''}${o.hinv && o.hinv.class ? `<span class="x-only"> · <span data-tip="${esc(TIP.wmi)}">${esc(o.hinv.class)}</span></span>` : ''}</div>
         ${VWhereColumns.aboutView(o.name) ? `<div class="vdesc">${highlight(VWhereColumns.aboutView(o.name), r.dhl)}</div>` : ''}
-        ${cols.length ? `<div class="cols">${cols.map(c => highlight(c, r.hl)).join(', ')}${more > 0 ? ` +${more}` : ''}</div>` : ''}
+        ${cols.length ? `<div class="cols x-only">${cols.map(c => highlight(c, r.hl)).join(', ')}${more > 0 ? ` +${more}` : ''}</div>
+          <div class="cols s-only">${cols.map(c => esc(VWhereJoin.label(c))).join(', ')}${more > 0 ? ` +${more}` : ''}</div>` : ''}
         ${r.via ? `<div class="via" data-tip="Your words were translated into ConfigMgr's name for the same thing.">matched as “${esc(r.via)}”</div>` : ''}
       </div>`;
     }).join('');
-    if (!total) html += `<div class="empty">No matches. Try fewer words, or turn on <code>fn_rbac_</code> functions or clear the category filter.</div>`;
+    if (!total) html += `<div class="empty">No matches. Try fewer or different words${state.cat ? ', or clear the category filter' : ''}<span class="x-only">, or turn on <code>fn_rbac_</code> functions</span>.</div>`;
     els.results.innerHTML = html;
   }
 
@@ -531,12 +606,14 @@
   function renderEmptyDetail() {
     const tryIt = (w) => `<a class="link" data-try="${esc(w)}" href="#" role="button" data-tip="Search for ${esc(w)}">${esc(w)}</a>`;
     els.detail.innerHTML = `<div class="empty guide">
+      <h2>Where is that data in ConfigMgr?</h2>
       <ol class="steps">
         <li><span><b>Search in plain words.</b> Try ${['last boot', 'ram', 'bitlocker', 'primary user'].map(tryIt).join(', ')}. Everyday words are translated into ConfigMgr's names.</span></li>
         <li><span><b>Click + next to the columns you want</b>, from as many views as you need.</span></li>
         <li><span><b>Open Report draft.</b> v_Where lines the views up by device for you, so there are no joins to write, and gives you the SQL or a ConfigMgr report.</span></li>
       </ol>
-      <p class="hint">Have a query already? <b>Explain SQL</b> says what it does and what could go wrong.</p>
+      <p class="hint x-only">Have a query already? <b>Explain SQL</b> says what it does and what could go wrong.</p>
+      <p class="hint s-only">Want raw names, data types and the SQL itself? Switch to <b>Expert</b> at the top.</p>
       <p class="hint"><kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · hover over anything for a short explanation</p></div>`;
   }
 
@@ -581,7 +658,7 @@
           (Client Settings → Hardware Inventory → Set Classes).</div>`;
       } else {
         const offN = o.columns.filter(c => o.offColumns.has(c.name)).length;
-        hinvNote = `<div class="note">Data comes from ${src}${offN ? ` Collected by default, but ${offN} of its properties aren't; those columns are marked <span class="tag">not collected</span> and stay empty until enabled in Set Classes.` : ' Collected by Default Client Settings.'}</div>`;
+        hinvNote = `<div class="note x-only">Data comes from ${src}${offN ? ` Collected by default, but ${offN} of its properties aren't; those columns are marked <span class="tag">not collected</span> and stay empty until enabled in Set Classes.` : ' Collected by Default Client Settings.'}</div>`;
       }
     }
 
@@ -612,30 +689,32 @@
     const colRow = (c) => {
       const off = o.offColumns.has(c.name);
       const about = VWhereColumns.describe(o.name, c.name);
-      return `<tr class="${[hits.has(c.name) ? 'hit' : '', off ? 'off' : ''].join(' ').trim()}">${rv ? `<td class="addcell">${addBtn(c.name)}${fltBtn(c.name)}</td>` : ''}<td class="mono">${highlight(c.name, hits.has(c.name) ? hl : [])}${off ? `<span class="tag" data-tip="${esc(TIP.offCol)}">not collected</span>` : ''}${about ? `<div class="cdesc">${esc(about)}</div>` : ''}</td><td class="mono ctype">${esc(c.type)}</td><td class="nullcell">${c.nullable ? 'yes' : ''}</td></tr>`;
+      return `<tr class="${[hits.has(c.name) ? 'hit' : '', off ? 'off' : ''].join(' ').trim()}">${rv ? `<td class="addcell">${addBtn(c.name)}${fltBtn(c.name)}</td>` : ''}<td class="mono"><span class="s-only clabel">${esc(VWhereJoin.label(c.name))}</span><span class="x-only">${highlight(c.name, hits.has(c.name) ? hl : [])}</span>${off ? `<span class="tag" data-tip="${esc(TIP.offCol)}">not collected</span>` : ''}${about ? `<div class="cdesc">${esc(about)}</div>` : ''}</td><td class="mono ctype x-only">${esc(c.type)}</td><td class="nullcell x-only">${c.nullable ? 'yes' : ''}</td></tr>`;
     };
 
     els.detail.innerHTML = `
       <button type="button" class="back" data-back>← Results</button>
-      <h2>${esc(o.name)}<span class="badge ${o.kind}" data-tip="${esc(TIP[o.kind] || '')}">${o.kind}</span></h2>
+      <h2 class="s-only fname">${esc(plainName(o))}</h2>
+      <p class="s-only rawname">${esc(o.name)}</p>
+      <h2 class="x-only">${esc(o.name)}<span class="badge ${o.kind}" data-tip="${esc(TIP[o.kind] || '')}">${o.kind}</span></h2>
       ${VWhereColumns.aboutView(o.name) ? `<p class="vabout">${highlight(VWhereColumns.aboutView(o.name), r ? r.dhl : [])}</p>` : ''}
-      <div class="desc">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${paramSig ? ' · parameters ' + esc(paramSig) : ''}</div>
-      ${rel ? `<div>${rel}</div>` : ''}
-      ${histNote}${hinvNote}${aliasNote}
+      <div class="desc">${esc(o.cat)} · ${o.columns.length} column${o.columns.length === 1 ? '' : 's'}${paramSig ? `<span class="x-only"> · parameters ${esc(paramSig)}</span>` : ''}</div>
+      ${rel ? `<div class="x-only">${rel}</div>` : ''}
+      ${histNote}${hinvNote}${aliasNote ? `<div class="x-only">${aliasNote}</div>` : ''}
       <div class="actions">
-        <button data-copy="name" data-tip="Copy this view's name.">Copy name</button>
-        <button data-copy="sql" data-tip="Copy a ready-to-run query for this view on its own: the highlighted columns, or all of them.">Copy SELECT${pick ? ` (${selectCols.length} matched column${selectCols.length === 1 ? '' : 's'})` : ' (all columns)'}</button>
+        <button data-copy="name" class="x-only" data-tip="Copy this view's name.">Copy name</button>
+        <button data-copy="sql" class="x-only" data-tip="Copy a ready-to-run query for this view on its own: the highlighted columns, or all of them.">Copy SELECT${pick ? ` (${selectCols.length} matched column${selectCols.length === 1 ? '' : 's'})` : ' (all columns)'}</button>
         ${rv && pick ? `<button data-addmatched data-tip="Add every highlighted column to your report in one go.">Add matched to report draft</button>` : ''}
       </div>
       <section><h3>Columns</h3>
         ${legend ? `<p class="legend">${legend}</p>` : ''}
-        <table><thead><tr>${rv ? '<th data-tip="+ adds a column to your report. The funnel filters the report on it.">+</th>' : ''}<th>Column</th><th data-tip="Kind of data: nvarchar = text, int or bigint = whole number, datetime = date and time, bit = yes/no.">Type</th><th class="nullcell" data-tip="yes = this column can be blank for some devices.">Null</th></tr></thead><tbody>
+        <table><thead><tr>${rv ? '<th data-tip="+ adds a column to your report. The funnel filters the report on it.">+</th>' : ''}<th>Column</th><th class="x-only" data-tip="Kind of data: nvarchar = text, int or bigint = whole number, datetime = date and time, bit = yes/no.">Type</th><th class="nullcell x-only" data-tip="yes = this column can be blank for some devices.">Null</th></tr></thead><tbody>
         ${matched.map(colRow).join('')}
         ${split ? `<tr class="sep"><td colspan="${ncols}">Other columns</td></tr>` : ''}
         ${rest.map(colRow).join('')}
         </tbody></table>
       </section>
-      ${joins.length ? `<section class="joins"><h3>Related views</h3>
+      ${joins.length ? `<section class="joins x-only"><h3>Related views</h3>
         <p class="legend">These views share an ID column with this one, so they can be lined up with it in a report.</p>
         ${joins.map(j => `<details><summary data-tip="Every view listed here also has ${esc(j.c)}. Matching on it puts their rows next to this view's rows.">Share <code>${esc(j.c)}</code>: ${j.others.length} view${j.others.length === 1 ? '' : 's'}</summary>
           <div class="list">${j.others.sort().map(v => `<a class="link" data-go="${esc(v)}">${esc(v)}</a>`).join('')}</div></details>`).join('')}
@@ -663,10 +742,26 @@
   function loadReport() {
     try {
       const r = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (r && Array.isArray(r.cols)) return { cols: r.cols, collection: r.collection !== false, rbac: !!r.rbac, keepOne: r.keepOne || [],
-        readable: r.readable !== false, skipUnknown: r.skipUnknown !== false, title: r.title || '', site: r.site || '', filters: Array.isArray(r.filters) ? r.filters : [] };
+      if (r && Array.isArray(r.cols)) return cleanReport(r);
     } catch (e) { /* private window or blocked storage: start empty */ }
     return { cols: [], collection: true, rbac: false, keepOne: [], readable: true, skipUnknown: true, title: '', site: '', filters: [] };
+  }
+  // Anything that isn't a string or a list where one belongs is dropped, not trusted
+  function cleanReport(r) {
+    const str = (v) => typeof v === 'string' ? v : '';
+    const ok = (c) => c && typeof c.view === 'string' && typeof c.column === 'string' && c.view && c.column;
+    return {
+      cols: (Array.isArray(r.cols) ? r.cols : []).filter(ok).map(c => ({ view: c.view, column: c.column, ...(typeof c.as === 'string' && c.as ? { as: c.as } : {}) })),
+      filters: (Array.isArray(r.filters) ? r.filters : []).filter(ok).map(f => ({ view: f.view, column: f.column, op: str(f.op), value: str(f.value), ask: !!f.ask })),
+      keepOne: (Array.isArray(r.keepOne) ? r.keepOne : []).filter(v => typeof v === 'string'),
+      collection: r.collection !== false, rbac: !!r.rbac, readable: r.readable !== false, skipUnknown: r.skipUnknown !== false,
+      title: str(r.title), site: str(r.site).replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase(),
+    };
+  }
+  // Undo: a copy of the draft from before a change, put back if the toast's Undo is clicked
+  const snapshot = () => JSON.stringify(report);
+  function undoable(before, msg) {
+    toast(msg, () => { report = cleanReport(JSON.parse(before)); reportChanged(); syncAddButtons(); toast('Undone'); });
   }
   function saveReport() { try { localStorage.setItem(STORE, JSON.stringify(report)); } catch (e) { /* not saved, still works */ } }
 
@@ -709,12 +804,13 @@
     const i = inReport(view, col);
     const newView = i < 0 && report.cols.length && !report.cols.some(c => c.view === view);
     const had = multiplies();
+    const before = snapshot();
     if (i >= 0) report.cols.splice(i, 1); else report.cols.push({ view, column: col });
     reportChanged();
     const left = i < 0 && report.cols.length > 1 && draft().p.unplaced.some(u => u.view === view);
     if (!had && multiplies()) toast(`Added ${col}. Heads up: devices will now repeat in this report. Open Report draft to fix it.`);
     else if (left) toast(`Added ${col}, but it can't go in this report: ${VWhereJoin.friendly(view)} has no device ID to line it up with your other columns. Open Report draft for what to do.`);
-    else if (i >= 0) toast(`Removed ${col}`);
+    else if (i >= 0) undoable(before, `Removed ${col}`);
     else if (newView) toast(`Added ${col} from ${VWhereJoin.friendly(view)}. It will be lined up with your other columns by device.`);
     else toast(`Added ${col} · ${report.cols.length} in report`);
   }
@@ -732,7 +828,7 @@
     if (!/^[A-Z0-9]{3}$/.test(site)) {
       const inp = els.basket.querySelector('[data-meta="site"]');
       if (inp) { inp.classList.add('need'); inp.focus(); }
-      toast('Enter your 3-character site code first');
+      toast('Enter your 3-character site code first (like PS1). It\'s under Administration > Site Configuration > Sites in the console.');
       return;
     }
     const { p, sql } = draft({ rbac: true });
@@ -776,7 +872,7 @@
         : `<input type="${op.value === 'date' ? 'date' : op.value === 'text' ? 'text' : 'number'}" ${op.value === 'days' ? 'min="0" step="1"' : ''} data-fval="${i}" value="${esc(f.value || '')}"
             placeholder="${op.value === 'days' ? 'days' : op.value === 'number' ? 'number' : 'value'}" aria-label="Value for ${esc(f.column)}">`;
       return `<div class="frow">
-        <span class="fcol">${esc(f.column)}<small>${esc(VWhereJoin.friendly(f.view))}</small></span>
+        <span class="fcol"><span class="x-only">${esc(f.column)}</span><span class="s-only">${esc(VWhereJoin.label(f.column))}</span><small>${esc(VWhereJoin.friendly(f.view))}</small></span>
         <select data-fop="${i}" aria-label="Condition for ${esc(f.column)}">${ops.map(o => `<option value="${o.id}" ${o.id === op.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
         ${input}
         ${op.value ? `<label class="ask" data-tip="${esc(TIP.ask)}"><input type="checkbox" data-fask="${i}" ${f.ask ? 'checked' : ''}> Ask</label>` : '<span></span>'}
@@ -789,8 +885,8 @@
     const mine = report.cols.filter(c => { const k = c.view + '|' + c.column; if (seen.has(k)) return false; seen.add(k); return true; });
     const picker = `<select class="fadd" data-fadd aria-label="Add a filter">
         <option value="">+ Add a filter on…</option>
-        <optgroup label="Columns in this report">${mine.map(c => `<option value="${esc(c.view + '|' + c.column)}">${esc(c.column)} (${esc(VWhereJoin.friendly(c.view))})</option>`).join('')}</optgroup>
-        ${hub && !p.standalone ? `<optgroup label="Devices (v_R_System)">${hub.columns.map(c => `<option value="${esc(hub.name + '|' + c.name)}">${esc(c.name)}</option>`).join('')}</optgroup>` : ''}
+        <optgroup label="Columns in this report">${mine.map(c => `<option value="${esc(c.view + '|' + c.column)}">${esc(simple() ? VWhereJoin.label(c.column) : c.column)} (${esc(VWhereJoin.friendly(c.view))})</option>`).join('')}</optgroup>
+        ${hub && !p.standalone ? `<optgroup label="${simple() ? 'Devices' : 'Devices (v_R_System)'}">${hub.columns.map(c => `<option value="${esc(hub.name + '|' + c.name)}">${esc(simple() ? VWhereJoin.label(c.name) : c.name)}</option>`).join('')}</optgroup>` : ''}
       </select>`;
     return `<section class="filters"><h3>Filters</h3>
       <p class="legend">${rows ? 'Only rows that match are included. Tick <b>Ask</b> to have the report ask for the value when it runs.'
@@ -818,7 +914,8 @@
     let body;
     if (!cols.length) {
       body = `<p class="lead">Open any view and click <b>+</b> next to a column. Pick columns from as many views as you need; v_Where connects them for you.</p>
-        <p class="lead">Try: search <code>last boot</code>, open <code>v_GS_OPERATING_SYSTEM</code>, add <code>LastBootUpTime0</code>. Then search <code>ram</code> and add <code>TotalPhysicalMemory0</code>.</p>`;
+        <p class="lead x-only">Try: search <code>last boot</code>, open <code>v_GS_OPERATING_SYSTEM</code>, add <code>LastBootUpTime0</code>. Then search <code>ram</code> and add <code>TotalPhysicalMemory0</code>.</p>
+        <p class="lead s-only">Try: search <b>last boot</b>, open <b>Operating System</b>, add <b>Last Boot Up Time</b>. Then search <b>ram</b>, open <b>Memory</b> and add <b>Total Physical Memory</b>.</p>`;
     } else {
       const { p, sql } = draft();
       const views = new Set(cols.map(c => c.view)).size;
@@ -841,12 +938,12 @@
         <table class="bcols"><thead><tr><th data-tip="The column name the report will show. Type to rename it, or leave it blank to use the suggested name.">Header</th><th data-tip="The column and the view it comes from. Click the view to open it.">From</th><th></th></tr></thead><tbody>
         ${cols.map((c, i) => `<tr>
           <td><input type="text" data-label="${i}" value="${esc(c.as || '')}" placeholder="${esc(defaultHeader(c))}" aria-label="Header for ${esc(c.column)}"></td>
-          <td class="src"><div class="col">${esc(c.column)}${report.readable && VWhereJoin.formatOf(c.view, c.column) ? `<span class="tag fmt" data-tip="Readable values: shown as ${esc(VWhereJoin.describe(VWhereJoin.formatOf(c.view, c.column)))}">${esc(VWhereJoin.describe(VWhereJoin.formatOf(c.view, c.column)))}</span>` : ''}</div><a class="link" data-go="${esc(c.view)}" data-tip="Open ${esc(c.view)}">${esc(c.view)}</a></td>
+          <td class="src"><div class="col"><span class="x-only">${esc(c.column)}</span><span class="s-only">${esc(VWhereJoin.label(c.column))}</span>${report.readable && VWhereJoin.formatOf(c.view, c.column) ? `<span class="tag fmt" data-tip="Readable values: shown as ${esc(VWhereJoin.describe(VWhereJoin.formatOf(c.view, c.column)))}">${esc(VWhereJoin.describe(VWhereJoin.formatOf(c.view, c.column)))}</span>` : ''}</div><a class="link" data-go="${esc(c.view)}" data-tip="Open ${esc(c.view)}"><span class="s-only">${esc(VWhereJoin.friendly(c.view))}</span><span class="x-only">${esc(c.view)}</span></a></td>
           <td class="mv"><button type="button" data-up="${i}" data-tip="Move up: columns appear in this order in the report" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button> <button type="button" data-down="${i}" data-tip="Move down" aria-label="Move down" ${i < cols.length - 1 ? '' : 'disabled'}>↓</button> <button type="button" data-rm="${i}" data-tip="Remove from the report" aria-label="Remove">✕</button></td>
         </tr>`).join('')}
         </tbody></table>
         ${!p.standalone && (views > 1 || p.joins.length) ? `<p class="joined"><span class="ok" aria-hidden="true">✓</span><span>v_Where lines these up by ${by} for you${oneRow ? `, one row per ${by}` : ''}. No joins to write.
-          <a class="link" data-showconn href="#" role="button">See how</a></span></p>` : ''}
+          <a class="link x-only" data-showconn href="#" role="button">See how</a></span></p>` : ''}
         ${p.standalone ? `<div class="note">Listed on its own: ${esc(VWhereJoin.friendly(p.anchor))} has no device ID, so this report has one row per row of <code>${esc(p.anchor)}</code>, not one per device.${report.collection || report.skipUnknown ? ' The collection picker and Skip stale records don\'t apply to it.' : ''}</div>` : ''}
         ${multNote(p)}
         ${notes.map(w => w.kept
@@ -866,7 +963,7 @@
           <p class="hint">Upload it to your <code>ConfigMgr_&lt;site&gt;</code> folder in the SSRS web portal, or open it in Report Builder.
             Like built-in reports, it ${report.collection && !p.standalone ? 'asks for a collection and ' : ''}only shows what each person's console role allows.</p>
         </section>
-        <div class="more">
+        <div class="more x-only">
         <details class="fold conn" data-fold="conn" ${open.conn ? 'open' : ''}><summary>How it's connected<span class="sum">${p.joins.length + 1} table${p.joins.length ? 's' : ''}${p.standalone ? ', listed on its own' : `, lined up by ${by} ID`}${added ? ` · ${added} added for you` : ''}</span></summary>
           <div class="fbody"><p class="lead">${added ? `${added === 1 ? 'One table was' : `${added} tables were`} added for you, so the report works like ConfigMgr's built-in ones. ` : ''}To show these columns side by side, v_Where matches each table to the ${by} list by ID.
             In SQL that's called a join; it's written for you in the query. ${by === 'device' ? 'Devices' : 'Users'} with no data in a table still show, with blanks.
@@ -889,7 +986,7 @@
           <div class="fbody"><pre class="sql">${esc(sql)}</pre></div>
         </details>
         </div>
-        <div class="actions"><button type="button" data-copysql ${placed ? '' : 'disabled'} data-tip="Copy the SQL to run in SQL Server Management Studio or paste into Report Builder.">Copy query</button><button type="button" data-clear data-tip="Remove every column from the report (asks twice).">Clear report</button></div>`;
+        <div class="actions"><button type="button" class="x-only" data-copysql ${placed ? '' : 'disabled'} data-tip="Copy the SQL to run in SQL Server Management Studio or paste into Report Builder.">Copy query</button><button type="button" data-clear data-tip="Remove every column and filter from the report. You can undo it.">Clear report</button></div>`;
     }
     // Re-rendering replaces the panel body; keep the reader where they were
     const prev = els.basket.querySelector('.bbody');
@@ -916,6 +1013,89 @@
   function introSeen() { try { return localStorage.getItem(INTRO) === '1'; } catch (e) { return false; } }
   function dismissIntro() { try { localStorage.setItem(INTRO, '1'); } catch (e) { /* not remembered, still hidden for now */ } els.intro.hidden = true; }
   els.intro.hidden = introSeen();
+
+  // ---------- Simple / Expert ----------
+  const MODE = 'vwhere.mode';
+  function setMode(m, remember) {
+    root.dataset.mode = m === 'expert' ? 'expert' : 'simple';
+    if (remember) { try { localStorage.setItem(MODE, root.dataset.mode); } catch (e) { /* this visit only */ } }
+    els.modeSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === root.dataset.mode)));
+    if (!DB) return;
+    if (!els.basket.hidden) renderBasket();
+    if (simple()) {
+      if (!els.sqlx.hidden) openSql(false);
+      // No fn_rbac_ list in Simple: an open function becomes its plain view
+      const o = DB.byName[state.obj];
+      if (o && o.kind === 'function') state.obj = o.baseView && DB.byName[o.baseView] ? o.baseView : '';
+      if (state.fn) { state.fn = false; els.showFn.checked = false; }
+      writeHash(); search();
+      if (state.obj) showDetail(state.obj);
+    }
+  }
+  els.modeSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-mode]'); if (!b || b.dataset.mode === root.dataset.mode) return;
+    setMode(b.dataset.mode, true);
+    toast(simple() ? 'Simple: plain names, only what you need for a report' : 'Expert: raw names, types, fn_rbac_, Explain SQL and the query');
+  });
+
+  // ---------- Theme: Auto, Light, Dark ----------
+  const THEME = 'vwhere.theme';
+  const THEME_ICON = {
+    auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>',
+    light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>',
+    dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  };
+  const THEME_TIP = { auto: 'Theme: Auto (follows your system). Click for Light.', light: 'Theme: Light. Click for Dark.', dark: 'Theme: Dark. Click for Auto.' };
+  const theme = () => root.dataset.theme || 'auto';
+  function setTheme(t, remember) {
+    if (t === 'light' || t === 'dark') root.dataset.theme = t; else delete root.dataset.theme;
+    if (remember) { try { if (t === 'auto') localStorage.removeItem(THEME); else localStorage.setItem(THEME, t); } catch (e) { /* this visit only */ } }
+    const now = theme();
+    els.themeBtn.innerHTML = THEME_ICON[now];
+    els.themeBtn.setAttribute('aria-label', 'Theme: ' + now[0].toUpperCase() + now.slice(1));
+    els.themeBtn.dataset.tip = THEME_TIP[now];
+  }
+  els.themeBtn.addEventListener('click', () => {
+    const next = { auto: 'light', light: 'dark', dark: 'auto' }[theme()];
+    setTheme(next, true);
+    if (tipFor === els.themeBtn) showTip(els.themeBtn);
+  });
+  setTheme(theme(), false);
+  setMode(root.dataset.mode, false);
+
+  // ---------- Start fresh ----------
+  // Clears everything v_Where keeps in this browser (draft, theme, detail level, folded sections, first-visit note). Undo puts it back.
+  function resetAll() {
+    const saved = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('vwhere.')) saved[k] = localStorage.getItem(k); } } catch (e) { /* nothing stored */ }
+    try { Object.keys(saved).forEach(k => localStorage.removeItem(k)); } catch (e) { /* nothing stored */ }
+    const was = { report: snapshot(), theme: theme(), mode: root.dataset.mode };
+    report = cleanReport({ cols: [] }); folds = null;
+    setTheme('auto', false); setMode('simple', false);
+    els.intro.hidden = false;
+    reportChanged(); syncAddButtons();
+    openHelp(false);
+    toast('v_Where is back to how it started', () => {
+      try { Object.entries(saved).forEach(([k, v]) => localStorage.setItem(k, v)); } catch (e) { /* this visit only */ }
+      report = cleanReport(JSON.parse(was.report)); folds = null;
+      setTheme(was.theme, false); setMode(was.mode, false);
+      els.intro.hidden = introSeen();
+      reportChanged(); syncAddButtons();
+      toast('Undone');
+    });
+  }
+
+  // ---------- When something breaks ----------
+  // Say so instead of failing silently. The draft is saved on every change, so nothing is lost.
+  let lastOops = 0;
+  function oops(err) {
+    console.error(err);
+    if (Date.now() - lastOops < 8000) return;
+    lastOops = Date.now();
+    toast('Something went wrong on this page. Your report draft is saved. If it keeps happening, use Start fresh under How it works.');
+  }
+  window.addEventListener('error', e => oops(e.error || e.message));
+  window.addEventListener('unhandledrejection', e => oops(e.reason));
 
   // ---------- Explain a query ----------
   function openSql(open) {
@@ -1009,6 +1189,7 @@
 
   function goTo(name) {
     if (!DB.byName[name]) return;
+    if (simple() && DB.byName[name].kind === 'function' && DB.byName[name].baseView && DB.byName[name].baseView in DB.byName) name = DB.byName[name].baseView;
     if (DB.byName[name].kind === 'function' && !state.fn) { state.fn = true; els.showFn.checked = true; search(); }
     if (!current.some(r => r.o.name === name)) { state.cat = ''; search(); }
     showDetail(name);
@@ -1024,11 +1205,15 @@
     try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); }
     ta.remove();
   }
-  let toastTimer;
-  function toast(msg) {
-    els.toast.textContent = msg; els.toast.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => els.toast.classList.remove('show'), Math.min(4500, Math.max(1400, msg.length * 45)));
+  let toastTimer, toastUndo = null;
+  const toastMsg = els.toast.querySelector('.msg'), undoBtn = els.toast.querySelector('.undo');
+  function toast(msg, undo) {
+    toastMsg.textContent = msg; els.toast.classList.add('show');
+    toastUndo = undo || null; undoBtn.hidden = !undo;
+    const ms = undo ? 7000 : Math.min(4500, Math.max(1400, msg.length * 45));
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { els.toast.classList.remove('show'); toastUndo = null; undoBtn.hidden = true; }, ms);
   }
+  undoBtn.addEventListener('click', () => { const u = toastUndo; toastUndo = null; undoBtn.hidden = true; if (u) u(); });
 
   // ---------- Events ----------
   let debounce;
@@ -1090,6 +1275,7 @@
     if (cp) copy(document.getElementById(cp.dataset.xcopy).textContent, 'Copied');
   });
   els.help.querySelector('.close').addEventListener('click', () => openHelp(false));
+  els.help.querySelector('[data-reset]').addEventListener('click', resetAll);
   els.intro.addEventListener('click', e => {
     const b = e.target.closest('button[data-intro]'); if (!b) return;
     dismissIntro();
@@ -1113,19 +1299,19 @@
     if (!t) return;
     const d = t.dataset, cols = report.cols;
     if (t.classList.contains('close')) return openBasket(false);
+    const before = snapshot();
     if (d.go) { openBasket(false); goTo(d.go); return; }
     if (d.up) { const i = +d.up; [cols[i - 1], cols[i]] = [cols[i], cols[i - 1]]; }
     else if (d.down) { const i = +d.down; [cols[i + 1], cols[i]] = [cols[i], cols[i + 1]]; }
-    else if (d.rm) cols.splice(+d.rm, 1);
-    else if (d.frm !== undefined) report.filters.splice(+d.frm, 1);
+    else if (d.rm) { const [gone] = cols.splice(+d.rm, 1); undoable(before, `Removed ${gone.column}`); }
+    else if (d.frm !== undefined) { const [gone] = report.filters.splice(+d.frm, 1); undoable(before, `Removed the filter on ${gone.column}`); }
     else if (d.keep) report.keepOne = [...new Set(report.keepOne.concat(d.keep))];
     else if (d.unkeep) report.keepOne = report.keepOne.filter(v => v !== d.unkeep);
     else if ('copysql' in d) return copy(draft().sql, 'Query copied');
     else if ('rdl' in d) return downloadRdl();
     else if ('clear' in d) {
-      // Two clicks to clear, so a stray click doesn't wipe the draft
-      if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Click again to clear'; return; }
       report.cols = []; report.keepOne = []; report.filters = [];
+      undoable(before, 'Report cleared');
     } else return;
     reportChanged();
     syncAddButtons();
@@ -1133,9 +1319,10 @@
   els.basket.addEventListener('change', e => {
     const d = e.target.dataset;
     if (d.opt) { report[d.opt] = e.target.checked; reportChanged(); return; }
-    if (d.fop !== undefined) { report.filters[+d.fop].op = e.target.value; reportChanged(); return; }
-    if (d.fask !== undefined) { report.filters[+d.fask].ask = e.target.checked; reportChanged(); return; }
-    if (d.fval !== undefined) { report.filters[+d.fval].value = e.target.value.trim(); reportChanged(); return; }
+    const f = report.filters[+(d.fop ?? d.fask ?? d.fval)];
+    if (d.fop !== undefined && f) { f.op = e.target.value; reportChanged(); return; }
+    if (d.fask !== undefined && f) { f.ask = e.target.checked; reportChanged(); return; }
+    if (d.fval !== undefined && f) { f.value = e.target.value.trim(); reportChanged(); return; }
     if ('fadd' in d && e.target.value) {
       const [view, column] = e.target.value.split('|');
       addFilter(view, column);
@@ -1148,13 +1335,19 @@
   els.basket.addEventListener('input', e => {
     const meta = e.target.dataset.meta;
     if (meta) {
-      report[meta] = meta === 'site' ? e.target.value.trim().toUpperCase() : e.target.value;
+      if (meta === 'site') {
+        const clean = e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
+        if (clean !== e.target.value) e.target.value = clean;
+        report.site = clean;
+      } else report[meta] = e.target.value;
       e.target.classList.remove('need');
       saveReport();
       return;
     }
     if (e.target.dataset.fval !== undefined) {
-      report.filters[+e.target.dataset.fval].value = e.target.value.trim();
+      const f = report.filters[+e.target.dataset.fval];
+      if (!f) return;
+      f.value = e.target.value.trim();
       saveReport();
       const pre = els.basket.querySelector('pre.sql');
       if (pre) pre.textContent = draft().sql;    // query only while typing; the rest updates when the box loses focus
@@ -1162,6 +1355,7 @@
     }
     const i = e.target.dataset.label;
     if (i === undefined) return;
+    if (!report.cols[+i]) return;
     report.cols[+i].as = e.target.value.trim() || undefined;
     saveReport();
     const pre = els.basket.querySelector('pre.sql');

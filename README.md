@@ -16,6 +16,10 @@
 
 Got a query already? **Explain SQL** takes any ConfigMgr query, an inherited report's or one from SSMS, and explains every view and column in it, flags what could go wrong, and converts it between the plain version and the SSRS (`fn_rbac_`) version.
 
+**Simple or Expert.** Simple (the default) shows plain names like *Operating System* and *Last Boot Up Time* and only what you need to build a report. Expert adds raw view and column names, data types, `fn_rbac_` functions, Explain SQL and the SQL itself. Switch at the top; your report doesn't change. Light, dark or follow-your-system is one button next to it.
+
+**Hard to break.** Removing a column, a filter or the whole report can be undone. A damaged saved draft loads what it can instead of failing, the site code only takes letters and numbers, and **Start fresh** under **How it works** resets everything (also undoable).
+
 Hover over anything on the page for a short explanation, or open **How it works** for a glossary.
 
 ## What it knows
@@ -62,7 +66,7 @@ Nothing in your environment. v_Where is a static web page: it searches a file of
 
 ## Status
 
-Version 0.1.0: see the [changelog](CHANGELOG.md). Planned work is tracked as [milestones](https://github.com/JBoogieman/v-where/milestones) and [issues](https://github.com/JBoogieman/v-where/issues).
+Version 1.0.0: see the [changelog](CHANGELOG.md). Planned work is tracked as [milestones](https://github.com/JBoogieman/v-where/milestones) and [issues](https://github.com/JBoogieman/v-where/issues).
 
 ## Data policy
 
